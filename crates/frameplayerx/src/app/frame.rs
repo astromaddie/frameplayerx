@@ -557,7 +557,9 @@ impl App {
             .toast
             .as_ref()
             .is_some_and(|(_, t)| t.elapsed().as_secs_f32() < VIDEO_TOAST_SECS);
-        self.panels[TOAST].visible = over_video && (live || self.ui.skipping_damaged);
+        let slow_open = opening_hidden && self.open_started.elapsed() >= SLOW_OPEN;
+        self.panels[TOAST].visible =
+            (over_video && (live || self.ui.skipping_damaged)) || slow_open;
         self.panels[SKIP].visible = over_video && self.ui.skip.is_some();
         // Said and gone: it doesn't come back when the library opens.
         if over_video && !live {
@@ -1504,6 +1506,30 @@ mod tests {
         app.ui_visible = false;
         app.ui.opening = None;
         app.update_visibility();
+        assert!(app.panels[MAIN].visible);
+    }
+
+    #[test]
+    fn a_slow_open_with_the_controls_hidden_says_so_where_toasts_show() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        app.ui_visible = false;
+        app.open_hidden = true;
+        app.ui.opening = Some("Next video".into());
+        app.open_started = Instant::now();
+        app.update_visibility();
+        assert!(!app.panels[TOAST].visible, "a quick open shows nothing");
+        app.open_started = Instant::now() - SLOW_OPEN;
+        app.update_visibility();
+        assert!(app.panels[TOAST].visible);
+        assert!(!app.panels[MAIN].visible);
+        // With the controls up, the library says it instead.
+        app.open_hidden = false;
+        app.update_visibility();
+        assert!(!app.panels[TOAST].visible);
         assert!(app.panels[MAIN].visible);
     }
 

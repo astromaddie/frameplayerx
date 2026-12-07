@@ -155,6 +155,9 @@ const BELOW_DEG: f32 = 7.0;
 /// server that never sends a frame (a live transcode it can't keep up with)
 /// would otherwise leave "Opening …" up for good.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long a video opens with the controls hidden before a toast says so;
+/// a quicker one shows nothing.
+const SLOW_OPEN: Duration = Duration::from_millis(500);
 
 /// How often settings that couldn't be saved are tried again.
 const SETTINGS_RETRY: Duration = Duration::from_secs(10);

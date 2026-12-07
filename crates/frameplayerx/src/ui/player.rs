@@ -524,6 +524,12 @@ fn show_toast(ctx: &egui::Context, state: &super::UiState) {
                     .color(theme::TEXT),
             );
         });
+    } else if let Some(title) = &state.opening {
+        widgets::status_pill(ctx, egui::Align2::CENTER_CENTER, Vec2::ZERO, |ui| {
+            ui.add(egui::Spinner::new().size(20.0));
+            let title = widgets::display_title(title);
+            widgets::toast_text(ui, &tr!("library-opening", title = title));
+        });
     } else if let Some((text, _)) = &state.toast {
         widgets::status_pill(ctx, egui::Align2::CENTER_CENTER, Vec2::ZERO, |ui| {
             widgets::toast_line(ui, text);

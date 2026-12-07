@@ -162,6 +162,11 @@ pub fn toast_line(ui: &mut Ui, text: &str) {
             .font(theme::icon(22.0))
             .color(theme::ACCENT_HOVER),
     );
+    toast_text(ui, text);
+}
+
+/// A toast's text alone, for a pill with a symbol of its own.
+pub fn toast_text(ui: &mut Ui, text: &str) {
     // A floating pill has no width of its own to wrap at.
     let font = egui::TextStyle::Body.resolve(ui.style());
     let color = ui.visuals().text_color();
