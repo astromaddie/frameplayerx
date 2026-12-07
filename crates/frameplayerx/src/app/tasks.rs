@@ -846,7 +846,9 @@ impl App {
                     .folder_play_all
                     .as_ref()
                     .is_some_and(|scan| scan.state.status().is_some());
-                self.ui_visible = true;
+                if !self.open_hidden {
+                    self.ui_visible = true;
+                }
                 self.last_activity = Instant::now();
                 self.sub_key.clear();
                 self.ui.invalidate();
@@ -1163,6 +1165,10 @@ impl App {
         }
         self.close_subtitle_search();
         self.reopen_tracks = false;
+        // A second Next while the first video still opens keeps the controls
+        // hidden too.
+        self.open_hidden = !self.ui_visible
+            && (self.playback.is_some() || (self.open_hidden && self.ui.opening.is_some()));
         // Close the current video first: it holds a hardware decoder session,
         // and with Steam holding others the new video could not get one, fell
         // back to software and stuttered ("Hardware decoder busy"). It

@@ -252,6 +252,9 @@ pub struct App {
     subtitle_search: subtitle_search::Service,
     /// When the video being opened was asked for.
     open_started: Instant,
+    /// The video being opened replaces one watched with the controls
+    /// hidden, so they stay hidden.
+    open_hidden: bool,
     jobs: Jobs<Job>,
     folder_play_all: Option<FolderPlayAll>,
     anchor: Option<Mat4>,
@@ -452,6 +455,7 @@ impl App {
             reopen_tracks: false,
             subtitle_search,
             open_started: Instant::now(),
+            open_hidden: false,
             jobs: Jobs::new(),
             folder_play_all: None,
             anchor: None,

@@ -534,7 +534,10 @@ impl App {
         {
             self.ui_visible = false;
         }
-        let browser = !playing || (self.ui_visible && self.show_browser);
+        // Woken while it opens (Menu, say), the library shows as for any
+        // other open.
+        let opening_hidden = self.open_hidden && !self.ui_visible && self.ui.opening.is_some();
+        let browser = (!playing && !opening_hidden) || (self.ui_visible && self.show_browser);
         self.panels[MAIN].visible = browser;
         // Said where it can be acted on, on the library panel.
         if browser && let Some(notice) = self.update_notice.take() {
@@ -1480,6 +1483,29 @@ fn perf_video(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_library_stays_away_while_next_opens_with_the_controls_hidden() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        app.ui_visible = false;
+        app.open_hidden = true;
+        app.ui.opening = Some("Next video".into());
+        app.update_visibility();
+        assert!(!app.panels[MAIN].visible);
+        // Woken meanwhile.
+        app.ui_visible = true;
+        app.update_visibility();
+        assert!(app.panels[MAIN].visible);
+        // Failed: the library says why.
+        app.ui_visible = false;
+        app.ui.opening = None;
+        app.update_visibility();
+        assert!(app.panels[MAIN].visible);
+    }
 
     #[test]
     fn styled_subtitles_are_drawn_for_one_eyes_picture() {
