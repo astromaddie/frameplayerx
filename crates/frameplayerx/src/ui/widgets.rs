@@ -2127,4 +2127,70 @@ mod tests {
         assert!(v.abs() < 1e-3, "{v}");
         pass(vec![button(near + Vec2::new(54.5, 0.0), false)], &mut v);
     }
+
+    #[test]
+    fn the_scroll_bar_takes_a_press_a_trigger_pull_wide_and_covers_nothing() {
+        let ctx = egui::Context::default();
+        theme::apply(&ctx);
+        let mut time = 0.0;
+        // The list's whole area, how far down it is, and whether the rows
+        // under the bar's edge took a click.
+        let mut pass = |dt: f64, events: Vec<egui::Event>| {
+            time += dt;
+            let input = egui::RawInput {
+                events,
+                time: Some(time),
+                screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+                ..Default::default()
+            };
+            let mut out = (Rect::NOTHING, 0.0, 0.0, false);
+            let _ = ctx.run(input, |ctx| {
+                egui::CentralPanel::default().show(ctx, |ui| {
+                    let area = ui.available_rect_before_wrap();
+                    let list = egui::ScrollArea::vertical().show_list(ui, |ui| {
+                        let width = ui.available_width();
+                        ui.allocate_response(Vec2::new(width, 4000.0), Sense::click())
+                            .clicked()
+                    });
+                    let max = list.content_size.y - list.inner_rect.height();
+                    out = (area, list.state.offset.y, max, list.inner);
+                });
+            });
+            out
+        };
+        let button = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        let moved = |pos| egui::Event::PointerMoved(pos);
+        let frame = 1.0 / 60.0;
+        let (area, ..) = pass(frame, vec![]);
+        // 15 points in from the edge, as far as a trigger pull alone moves
+        // the ray; three quarters of the way down.
+        let at = Pos2::new(area.right() - 15.0, area.top() + area.height() * 0.75);
+        pass(0.1, vec![moved(at)]);
+        pass(0.1, vec![moved(at)]);
+        let (_, offset, max, _) = pass(frame, vec![button(at, true)]);
+        let share = offset / max;
+        assert!((0.7..0.85).contains(&share), "jumped to {share}");
+
+        // Flicked down and let go on the move, the list goes as far as the
+        // bar and stops there.
+        let mut to = at;
+        let mut dragged = offset;
+        for _ in 0..6 {
+            to.y += 15.0;
+            dragged = pass(frame, vec![moved(to)]).1;
+        }
+        assert!(dragged > offset, "{dragged} after {offset}");
+        let (_, released, _, clicked) = pass(frame, vec![button(to, false)]);
+        assert!(!clicked, "the rows end before the bar");
+        let (_, after, ..) = pass(0.5, vec![]);
+        assert!(
+            (after - released).abs() < 0.5,
+            "glided from {released} to {after}"
+        );
+    }
 }

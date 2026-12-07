@@ -244,9 +244,12 @@ pub fn apply(ctx: &egui::Context) {
     s.icon_spacing = 10.0;
     s.menu_margin = egui::Margin::same(10);
     s.window_margin = egui::Margin::same(16);
-    s.scroll.bar_width = 8.0;
+    // Wide enough to take a press from a laser, which a trigger pull alone
+    // moves about 15 points; a thin line until pointed at. Its strip is
+    // kept clear, so a press there is the bar's and never a list's drag.
+    s.scroll.bar_width = 24.0;
     s.scroll.floating = true;
-    s.scroll.floating_allocated_width = 0.0;
+    s.scroll.floating_allocated_width = s.scroll.bar_width;
     style.interaction.tooltip_delay = 0.5;
     // Only text boxes select text: labels are for reading and pointing past.
     style.interaction.selectable_labels = false;
