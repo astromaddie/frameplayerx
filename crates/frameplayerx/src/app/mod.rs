@@ -155,6 +155,9 @@ const BELOW_DEG: f32 = 7.0;
 /// server that never sends a frame (a live transcode it can't keep up with)
 /// would otherwise leave "Opening …" up for good.
 const OPEN_TIMEOUT: Duration = Duration::from_secs(45);
+/// How long a video opens with the controls hidden before a toast says so;
+/// a quicker one shows nothing.
+const SLOW_OPEN: Duration = Duration::from_millis(500);
 
 /// How often settings that couldn't be saved are tried again.
 const SETTINGS_RETRY: Duration = Duration::from_secs(10);
@@ -252,6 +255,9 @@ pub struct App {
     subtitle_search: subtitle_search::Service,
     /// When the video being opened was asked for.
     open_started: Instant,
+    /// The video being opened replaces one watched with the controls
+    /// hidden, so they stay hidden.
+    open_hidden: bool,
     jobs: Jobs<Job>,
     folder_play_all: Option<FolderPlayAll>,
     anchor: Option<Mat4>,
@@ -452,6 +458,7 @@ impl App {
             reopen_tracks: false,
             subtitle_search,
             open_started: Instant::now(),
+            open_hidden: false,
             jobs: Jobs::new(),
             folder_play_all: None,
             anchor: None,
