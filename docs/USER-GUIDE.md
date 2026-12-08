@@ -944,13 +944,22 @@ bars have been back for two seconds. Subtitles placed in a bar keep the
 room they need for the rest of the video. In a cinema, the cropped picture
 fills as much of the screen as its shape allows.
 
-Around a flat screen, and behind the menus, is a near-black grey, or a
-[cinema](#cinema). Settings › Video position › **Background** picks the
-colour videos start with: black, grey, navy, or any colour with the
-red/green/blue sliders.
-The same at the bottom of the Position tab changes it for the video that
-is playing, and **Save for this video** keeps it with the rest of its
-adjustments. Your room replaces it while it shows.
+Around a flat screen, and behind the menus, is an aurora: you stand on a
+tiled platform at your real floor's height, which shows your eyes how far
+away the screen is, floating in a starry night sky, with northern lights all
+round the horizon going on down past the platform's edge, all of it dimming
+as a video plays and brightening when you pause, as a cinema's house lights
+do (see **Dimming** under [Cinema](#cinema)). The screen stays
+just above the floor: one that would reach into it is lifted, and grows
+upwards from its bottom edge. Recentering centres the platform where you
+are.
+Settings › Video position › **Background** picks what videos start with:
+**Aurora**; **Colour**, black, grey, navy, or any colour with the
+red/green/blue sliders; or a [cinema](#cinema). The same at the bottom of
+the Position tab changes it for the video that is playing, and **Save for
+this video** keeps it with the rest of its adjustments. Your room replaces
+it while it shows. With the aurora, the colour is still round 180° and
+360° videos.
 
 **Screen glow**, under the colour in Settings › Video position, lights the
 background round a flat screen the way an LED strip behind a television
@@ -961,8 +970,8 @@ Black bars above and below a film, or beside it, are left out.
 the picture's edge, and **Spread** how far out it reaches. The same under
 the colour on the Position tab changes it for the video that is playing,
 and the button beside its switch puts the video back on Settings. It shows
-on a colour background only, not in a cinema, over your room or with a
-chroma key.
+on a colour background or the aurora, not in a cinema, over your room or
+with a chroma key.
 
 ### Comfort focus
 
@@ -1011,13 +1020,13 @@ as they are for when the cinema doesn't show. Recentering, **Put back** and
 dragging the picture with grip and trigger turn the whole cinema with it,
 and recentering lying back tips it back with you. **Screen follows you** stays off in a cinema.
 
-Under **Cinema** in Settings › Video position, whatever background is
+Under **Dimming** in Settings › Video position, whatever background is
 picked there, **Lights while playing** and **Dimming time** set how much of
-the cinema's light stays on while a video plays, down to 0%, where even
-the exit signs go out and only the screen shows, and how long the lights
-take to go down, from 0.5 to 10 seconds. They apply to every video that
-plays in a cinema and to nothing else, and the lights still come up
-quickly when you pause.
+the aurora's or the cinema's light stays on while a video plays, down to
+0%, where even the stars and the exit signs go out and only the screen
+shows, and how long the lights take to go down, from 0.5 to 10 seconds.
+They apply to every video that plays with the aurora or in a cinema and to
+nothing else, and the lights still come up quickly when you pause.
 
 The cinema doesn't show while your room does, or for a chroma-keyed video.
 

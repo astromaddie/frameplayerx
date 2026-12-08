@@ -16,6 +16,8 @@ pub enum BackgroundEnvironment {
     Colour,
     Classic,
     Luxe,
+    /// A night sky with northern lights over a dark floor.
+    Aurora,
 }
 
 /// Everything the viewer can adjust about how a video is shown. Defaults are

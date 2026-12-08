@@ -28,12 +28,13 @@ use crate::ui::{
     self, Action, Browse, QuickConnect, Screen, SourcePage, SourceView, UiState, UpdateStatus, View,
 };
 use crate::world::{
-    Panel, Pointer, anchor_facing, anchor_from_head, corner_scale, flat_screen_pose, follow,
-    near_corner, on_screen, place, place_around, place_below, player_frame, screen_lift_deg,
-    screen_point, turned_with_picture,
+    Panel, Pointer, above_floor, anchor_facing, anchor_from_head, corner_scale, flat_screen_pose,
+    follow, near_corner, on_screen, place, place_around, place_below, player_frame,
+    screen_lift_deg, screen_point, turned_with_picture,
 };
 use fp_core::PlaybackStatus;
 use fp_core::format::Projection;
+use fp_core::view::BackgroundEnvironment;
 use fp_library::{Library, PlaylistId};
 use fp_media::{PlayerState, VideoFrame};
 use fp_render::{QuadDraw, Renderer, VideoParams};
@@ -67,6 +68,9 @@ pub struct FrameInput {
     /// True while the OpenXR session does not have focus (e.g. SteamVR
     /// dashboard open); physical keyboard and mouse events are ignored.
     pub unfocused: bool,
+    /// The floor's height in the play space, metres, where the runtime
+    /// knows it.
+    pub floor: Option<f32>,
 }
 
 /// A panel or pointer ray for the compositor to draw as its own quad layer,
@@ -281,6 +285,13 @@ pub struct App {
     corner_cue: Option<(Mat4, Vec3, Vec2, bool)>,
     /// The corner the laser was near last frame, to tick as it comes onto one.
     corner_hover: Option<Vec2>,
+    /// The aurora's floor round a flat screen, which it stays above.
+    floor_shown: Option<f32>,
+    /// Where the aurora's floor is centred and which way its tiles run:
+    /// where you stood and faced at the last recenter, level.
+    surroundings: Option<(Vec3, Quat)>,
+    /// The aurora's house lights round the open video (see `lights_at`).
+    aurora_lights: f32,
     /// The flat screen as last drawn (see [`Renderer::screen_shape`]).
     screen_shape: Option<Vec3>,
     panel_drag: Option<PanelDrag>,
@@ -504,6 +515,9 @@ impl App {
             screen_resize: None,
             corner_cue: None,
             corner_hover: None,
+            floor_shown: None,
+            surroundings: None,
+            aurora_lights: 1.0,
             screen_shape: None,
             panel_drag: None,
             adjust_hold: None,

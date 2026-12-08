@@ -540,6 +540,7 @@ fn run_xr(args: &Args) -> Result<(), Error> {
                     .map(|ns| 1e9 / ns as f32),
                 recentred,
                 unfocused: !session.is_focused(),
+                floor: session.floor(),
             },
         );
         frames += 1;

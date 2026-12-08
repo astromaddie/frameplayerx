@@ -132,6 +132,8 @@ impl Sim {
                 display_hz: None,
                 recentred: false,
                 unfocused: false,
+                // Its eyes stand above the floor at 0.
+                floor: Some(0.0),
             },
         );
         if let Err(e) = self.renderer.set_video(out.frame.as_ref()) {
@@ -484,9 +486,12 @@ impl Sim {
                     Some("classic") => Classic,
                     Some("luxe") => Luxe,
                     Some("dark") => Colour,
+                    Some("aurora") => Aurora,
                     Some("global") if local => UseGlobal,
                     _ => {
-                        return Err("expected classic, luxe, dark, or global for a video".into());
+                        return Err(
+                            "expected classic, luxe, dark, aurora, or global for a video".into(),
+                        );
                     }
                 };
                 if local {

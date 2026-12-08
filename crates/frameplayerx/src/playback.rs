@@ -1323,7 +1323,9 @@ pub fn room_for(environment: BackgroundEnvironment) -> Option<fp_render::CinemaR
     let room = match environment {
         BackgroundEnvironment::Classic => fp_render::CinemaRoom::Classic,
         BackgroundEnvironment::Luxe => fp_render::CinemaRoom::Luxe,
-        BackgroundEnvironment::Colour | BackgroundEnvironment::UseGlobal => return None,
+        BackgroundEnvironment::Colour
+        | BackgroundEnvironment::Aurora
+        | BackgroundEnvironment::UseGlobal => return None,
     };
     room.is_available().then_some(room)
 }

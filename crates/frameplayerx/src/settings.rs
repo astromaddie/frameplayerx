@@ -98,10 +98,11 @@ impl ScreenGlow {
     }
 }
 
-/// Settings › Video position's house lights in a cinema: how much of the
-/// room's dimmed light stays on while a video plays (all of it at 1, none at
-/// 0, the step lights and exit signs too), and how long in seconds they take
-/// to go down when it starts ([`HOUSE_LIGHTS_DIM_SECS`]).
+/// Settings › Video position's house lights round the aurora and in a
+/// cinema: how much of the dimmed light stays on while a video plays (all of
+/// it at 1, none at 0, the stars, step lights and exit signs too), and how
+/// long in seconds they take to go down when it starts
+/// ([`HOUSE_LIGHTS_DIM_SECS`]).
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct HouseLights {
@@ -446,7 +447,7 @@ impl Settings {
     /// What surrounds flat videos that follow Settings › Video position.
     pub fn environment(&self) -> BackgroundEnvironment {
         match self.default_view.environment {
-            BackgroundEnvironment::UseGlobal => BackgroundEnvironment::Colour,
+            BackgroundEnvironment::UseGlobal => BackgroundEnvironment::Aurora,
             environment => environment,
         }
     }
@@ -801,7 +802,13 @@ mod tests {
         assert_eq!(p.seek_step, 10.0);
         assert!(!p.haptics_enabled, "haptics stay off until turned on");
         assert!(!p.hands_free, "and hands-free navigation");
-        assert_eq!(p.environment(), BackgroundEnvironment::Colour);
+        assert_eq!(p.environment(), BackgroundEnvironment::Aurora);
+        // One chosen stays chosen.
+        std::fs::write(&path, r#"{"default_view": {"environment": "colour"}}"#).unwrap();
+        assert_eq!(
+            Settings::load(&path).environment(),
+            BackgroundEnvironment::Colour
+        );
         let mut cinema = Settings::default();
         assert_eq!(cinema.cinema_row(), DEFAULT_CINEMA_ROW);
         cinema.set_environment(BackgroundEnvironment::Classic);

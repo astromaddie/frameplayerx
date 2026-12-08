@@ -163,11 +163,15 @@ background-colour = Colour
 background-classic = Classic
 # Short: a chip. A modern cinema room with neon lights and leather recliners.
 background-luxe = Luxe
+# Short: a chip. A night sky with northern lights over a dark floor.
+background-aurora = Aurora
+background-aurora-desc = A tiled platform at your real floor's height, floating in a starry night sky with northern lights all round the horizon, round flat videos and the menus. A screen stays just above the floor. Your room replaces it while it shows.
+settings-background-others-desc = The colour round 180° and 360° videos.
 background-room-desc = Around flat videos as they play. Your room replaces it while it shows.
-settings-cinema = Cinema
-settings-cinema-desc = These apply to every video that plays in a cinema, and to nothing else.
+settings-dimming = Dimming
+settings-dimming-desc = These apply to every video that plays with the aurora or in a cinema, and to nothing else.
 settings-lights-playing = Lights while playing
-settings-lights-playing-desc = How much of the cinema's light stays on while a video plays. At 0% even the exit signs go out, and only the screen shows.
+settings-lights-playing-desc = How much of the aurora's or the cinema's light stays on while a video plays. At 0% even the stars and the exit signs go out, and only the screen shows.
 settings-dimming-time = Dimming time
 settings-dimming-time-desc = How long the lights take to go down when a video starts. They still come up quickly when you pause.
 # Short: a chip.

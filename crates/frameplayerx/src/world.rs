@@ -437,13 +437,33 @@ pub fn near_corner(at: Vec2, size: Vec2, reach: f32) -> Option<Vec2> {
 
 /// How many times bigger a screen `size` metres becomes to bring its
 /// `corner` (x and y each 1 or -1) to `at` (see [`on_screen`]), keeping its
-/// shape and its middle: whichever of its width or height the point is
-/// further out along. Only the held corner's way out counts: across the
-/// middle, it is as small as it goes.
-pub fn corner_scale(at: Vec2, size: Vec2, corner: Vec2) -> f32 {
+/// shape: whichever of its width or height the point is further out along.
+/// It grows about its middle, unless that would take its bottom edge below
+/// `floor` (metres up the screen from its middle as drawn), which then
+/// holds the bottom edge; `unlifted` is where its middle would be were it
+/// not held up. Only the held corner's way out counts: across the middle,
+/// it is as small as it goes.
+pub fn corner_scale(at: Vec2, size: Vec2, corner: Vec2, unlifted: f32, floor: f32) -> f32 {
     let size = size.max(Vec2::splat(1e-3));
-    let out = 2.0 * (at * corner).max(Vec2::ZERO);
-    (out.x / size.x).max(out.y / size.y)
+    let wide = 2.0 * (at.x * corner.x).max(0.0);
+    let free = 2.0 * ((at.y - unlifted) * corner.y).max(0.0);
+    let tall = if unlifted - free / 2.0 >= floor {
+        free
+    } else if corner.y > 0.0 {
+        at.y - floor
+    } else {
+        // A bottom corner held at the floor: only its width says.
+        0.0
+    };
+    (wide / size.x).max(tall / size.y)
+}
+
+/// How far a flat screen's lowest edge is above `clearance`, metres (below
+/// when negative, and it is lifted that much): its middle `middle` metres up
+/// the room, `half_height` metres tall either side of it and tilted back
+/// `pitch_deg` to face the viewer.
+pub fn above_floor(middle: f32, half_height: f32, pitch_deg: f32, clearance: f32) -> f32 {
+    middle - half_height * pitch_deg.to_radians().cos() - clearance
 }
 
 /// Where a ray meets the plane through `pose` facing its +Z: the distance
@@ -992,12 +1012,21 @@ mod tests {
         // Taken out to twice the corner's width or height, whichever is
         // further, it doubles about its middle; across the middle, it is as
         // small as it goes.
-        let scale = |at: Vec2, corner| corner_scale(at, size, corner);
-        assert!((scale(Vec2::new(6.0, 0.5), Vec2::ONE) - 2.0).abs() < 1e-5);
-        assert!((scale(Vec2::new(1.0, 3.375), Vec2::ONE) - 2.0).abs() < 1e-5);
-        assert_eq!(scale(Vec2::new(-1.0, -1.0), Vec2::ONE), 0.0);
-        let bottom = scale(Vec2::new(3.3, -2.5), Vec2::new(1.0, -1.0));
-        assert!((bottom - 3.375_f32.recip() * 5.0).abs() < 1e-5, "{bottom}");
+        let free = |at: Vec2, corner| corner_scale(at, size, corner, 0.0, f32::NEG_INFINITY);
+        assert!((free(Vec2::new(6.0, 0.5), Vec2::ONE) - 2.0).abs() < 1e-5);
+        assert!((free(Vec2::new(1.0, 3.375), Vec2::ONE) - 2.0).abs() < 1e-5);
+        assert_eq!(free(Vec2::new(-1.0, -1.0), Vec2::ONE), 0.0);
+        // Held up off the floor (its middle would be 0.5 m lower), the
+        // bottom edge stays where it is: the top grows to the pointer, and a
+        // bottom corner goes by its width alone.
+        let held = |at: Vec2, corner| corner_scale(at, size, corner, -0.5, -1.6875);
+        let top = held(Vec2::new(1.0, 2.0), Vec2::ONE);
+        assert!((top * 3.375 - (2.0 + 1.6875)).abs() < 1e-4, "{top}");
+        let bottom = held(Vec2::new(3.3, -2.5), Vec2::new(1.0, -1.0));
+        assert!((bottom - 1.1).abs() < 1e-5, "{bottom}");
+        // A screen 2 m above clearance, 1.7 m either side of its middle.
+        assert!((above_floor(3.7, 1.7, 0.0, 0.0) - 2.0).abs() < 1e-5);
+        assert!(above_floor(1.2, 1.7, 0.0, 0.1) < 0.0, "lifted");
         // Facing away, a ray meets nothing.
         assert!(on_screen(pose, size.extend(0.0), Vec3::ZERO, Vec3::Z).is_none());
     }

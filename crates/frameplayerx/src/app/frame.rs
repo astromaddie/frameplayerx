@@ -34,20 +34,23 @@ impl Default for Cinema {
 pub(super) const ROW_PULL: f32 = 0.4;
 
 impl Cinema {
-    /// The house lights `dt` seconds on: going down over `dim_secs` while a
-    /// video plays, up when it stops, held while it buffers.
+    /// The house lights `dt` seconds on (see [`lights_at`]).
     fn lights_at(&mut self, state: PlayerState, has_frame: bool, dt: f32, dim_secs: f32) -> f32 {
-        let dt = dt.max(0.0);
-        match state {
-            PlayerState::Playing if has_frame => {
-                self.lights = (self.lights - dt / dim_secs).max(0.0);
-            }
-            PlayerState::Playing | PlayerState::Buffering => {}
-            PlayerState::Paused | PlayerState::Ended | PlayerState::Failed => {
-                self.lights = (self.lights + dt / 0.7).min(1.0);
-            }
-        }
+        self.lights = lights_at(self.lights, state, has_frame, dt, dim_secs);
         self.lights
+    }
+}
+
+/// House lights at `lights` (0 down, 1 up) `dt` seconds on: going down over
+/// `dim_secs` while a video plays, up when it stops, held while it buffers.
+fn lights_at(lights: f32, state: PlayerState, has_frame: bool, dt: f32, dim_secs: f32) -> f32 {
+    let dt = dt.max(0.0);
+    match state {
+        PlayerState::Playing if has_frame => (lights - dt / dim_secs).max(0.0),
+        PlayerState::Playing | PlayerState::Buffering => lights,
+        PlayerState::Paused | PlayerState::Ended | PlayerState::Failed => {
+            (lights + dt / 0.7).min(1.0)
+        }
     }
 }
 
@@ -221,14 +224,50 @@ impl App {
     fn screen_geometry(&self, anchor: Mat4) -> Option<(Mat4, Vec3)> {
         let p = self.playback.as_ref().filter(|_| self.screen_movable())?;
         let s = p.shown_settings(&self.settings.default_view);
-        let pose = flat_screen_pose(anchor, s.yaw, s.pitch, s.screen_distance, s.screen_height);
+        let height = s.screen_height + self.floor_lift(anchor, &s);
+        let pose = flat_screen_pose(anchor, s.yaw, s.pitch, s.screen_distance, height);
         Some((pose, self.screen_shape?))
+    }
+
+    /// How far a flat screen's lowest edge is above the floor's clearance
+    /// (see [`above_floor`]) while the aurora's floor shows round it,
+    /// metres: below when negative.
+    fn floor_room(&self, anchor: Mat4, s: &fp_core::view::ViewSettings) -> Option<f32> {
+        let floor = self.floor_shown?;
+        let shape = self.screen_shape?;
+        let middle =
+            anchor.w_axis.y + s.screen_height + s.screen_distance * s.pitch.to_radians().sin();
+        Some(above_floor(
+            middle,
+            shape.y / 2.0,
+            s.pitch,
+            floor + FLOOR_CLEARANCE,
+        ))
+    }
+
+    /// How far a flat screen is lifted to stay above the aurora's floor
+    /// rather than reach into it: a floor that cut across the screen's
+    /// foot, drawn behind it, would show it nearer than it is.
+    pub(super) fn floor_lift(&self, anchor: Mat4, s: &fp_core::view::ViewSettings) -> f32 {
+        self.floor_room(anchor, s)
+            .map_or(0.0, |room| (-room).max(0.0))
+    }
+
+    /// [`App::floor_lift`] of the open video's screen as it shows now.
+    pub(super) fn shown_floor_lift(&self) -> f32 {
+        match (self.anchor, &self.playback) {
+            (Some(anchor), Some(p)) => {
+                self.floor_lift(anchor, &p.shown_settings(&self.settings.default_view))
+            }
+            _ => 0.0,
+        }
     }
 
     /// With the laser showing, pointing near a flat screen's corner shows a
     /// bracket there, and a grip squeezed there takes hold of the corner:
     /// the screen grows or shrinks to keep it under the pointer, keeping its
-    /// shape and its middle, steadied as any drag, and the thumbstick pushes
+    /// shape and its middle (or its bottom edge, while the aurora's floor
+    /// holds it up), steadied as any drag, and the thumbstick pushes
     /// it away or brings it closer, as while moving it. Returns `grip`, a
     /// grip squeezed off the panels, unless it took a corner.
     pub(super) fn resize_screen(
@@ -303,12 +342,26 @@ impl App {
             self.screen_resize = None;
             return grip;
         }
-        let shown = self
-            .playback
-            .as_ref()
-            .map(|p| p.shown_settings(&self.settings.default_view).screen_width);
-        if let (Some((origin, rot)), Some((pose, shape)), Some(p), Some(shown)) =
-            (h.aim, geometry, &mut self.playback, shown)
+        // The width shown, and where its middle would be and the floor's
+        // clearance is, up the screen from its middle as drawn, while the
+        // floor holds it up.
+        let held = self.playback.as_ref().map(|p| {
+            let shown = p.shown_settings(&self.settings.default_view);
+            let floor = self
+                .floor_room(anchor, &shown)
+                .map_or((0.0, f32::NEG_INFINITY), |room| {
+                    let lift = (-room).max(0.0);
+                    let half = self.screen_shape.map_or(0.0, |s| s.y / 2.0);
+                    (-lift, -lift - half - room)
+                });
+            (shown.screen_width, floor)
+        });
+        if let (
+            Some((origin, rot)),
+            Some((pose, shape)),
+            Some(p),
+            Some((shown, (unlifted, floor))),
+        ) = (h.aim, geometry, &mut self.playback, held)
         {
             let (yaw, pitch) = angles(rot, room);
             let turn = Vec2::new(wrap(yaw - r.start.0), pitch - r.start.1);
@@ -324,7 +377,7 @@ impl App {
                         -yaw.cos() * pitch.cos(),
                     );
                 if let Some((_, on)) = on_screen(pose, shape, origin, dir) {
-                    let scale = corner_scale(on, shape.truncate(), r.corner);
+                    let scale = corner_scale(on, shape.truncate(), r.corner, unlifted, floor);
                     let width = (shown * scale).clamp(*SCREEN_WIDTH.start(), *SCREEN_WIDTH.end());
                     p.settings_dirty |= width != p.settings.screen_width;
                     p.settings.screen_width = width;
@@ -529,6 +582,16 @@ impl App {
                     anchor_from_head(pos, rot)
                 };
                 self.anchor = Some(anchor);
+                // The surroundings stay in the room from here, level, however
+                // the anchor follows the head.
+                let ahead = anchor.to_scale_rotation_translation().1 * Vec3::NEG_Z;
+                let turn = (-ahead.x).atan2(-ahead.z);
+                let turn = if ahead.x.hypot(ahead.z) > 1e-3 {
+                    turn
+                } else {
+                    0.0
+                };
+                self.surroundings = Some((pos, Quat::from_rotation_y(turn)));
                 self.reanchor = false;
             } else if let Some(anchor) = self.anchor
                 && self.follows()
@@ -577,7 +640,11 @@ impl App {
         match &self.playback {
             Some(p) => {
                 let s = p.shown_settings(&self.settings.default_view);
-                let lift = if raised { self.screen_lift(p, &s) } else { 0.0 };
+                let lift = if raised {
+                    self.screen_lift(anchor, p, &s)
+                } else {
+                    0.0
+                };
                 turned_with_picture(anchor, s.yaw, s.pitch + lift)
             }
             None => anchor,
@@ -586,9 +653,10 @@ impl App {
 
     /// How many degrees a raised flat screen's middle has gone up (see
     /// [`screen_lift_deg`]); none in a cinema, whose room isn't raised.
-    fn screen_lift(&self, p: &Playback, s: &fp_core::view::ViewSettings) -> f32 {
+    fn screen_lift(&self, anchor: Mat4, p: &Playback, s: &fp_core::view::ViewSettings) -> f32 {
         if p.format.projection == Projection::Flat && !self.cinema.showing {
-            screen_lift_deg(s.screen_distance, s.screen_height, s.pitch)
+            let height = s.screen_height + self.floor_lift(anchor, s);
+            screen_lift_deg(s.screen_distance, height, s.pitch)
         } else {
             0.0
         }
@@ -619,7 +687,11 @@ impl App {
             Some(p) => {
                 let s = p.shown_settings(&self.settings.default_view);
                 let flat = p.format.projection == Projection::Flat;
-                let lift = if raised { self.screen_lift(p, &s) } else { 0.0 };
+                let lift = if raised {
+                    self.screen_lift(anchor, p, &s)
+                } else {
+                    0.0
+                };
                 player_frame(anchor, flat, [s.yaw, s.pitch + lift], bar)
             }
             None => player_frame(anchor, false, [0.0; 2], bar),
@@ -1208,14 +1280,45 @@ impl App {
         if passthrough {
             video.background = [0.0; 4];
         }
+        // The aurora, chosen for this video or following the global choice,
+        // round a flat screen and the menus (never in a cinema or where your
+        // room shows: the renderer leaves it out then).
+        let environment = match shown.map(|s| s.environment) {
+            Some(BackgroundEnvironment::UseGlobal) | None => self.settings.environment(),
+            Some(own) => own,
+        };
+        if environment == BackgroundEnvironment::Aurora && flat_or_none {
+            let (centre, turn) = self.surroundings.unwrap_or((Vec3::ZERO, Quat::IDENTITY));
+            video.aurora = Some(fp_render::Aurora {
+                floor: input.floor,
+                centre,
+                turn,
+                lights: 1.0,
+                lights_down: self.settings.house_lights.playing,
+            });
+        }
+        // The floor a flat screen stays above, as the last frame drew it.
+        self.floor_shown = video
+            .aurora
+            .and_then(|a| a.floor)
+            .filter(|_| !passthrough && !self.cinema.showing);
         let anchor_rot = anchor.to_scale_rotation_translation().1;
         let player = self.picture_anchor(anchor, false);
         let mut showing = false;
+        let lit = self.aurora_lights;
+        self.aurora_lights = 1.0;
         if let (Some(p), Some(mut s)) = (&self.playback, shown) {
             frame = p.player.current_frame();
+            // The aurora's lights go down as a cinema's do while it plays.
+            if let Some(a) = &mut video.aurora {
+                let dim_secs = self.settings.house_lights.dim_secs;
+                self.aurora_lights =
+                    lights_at(lit, p.player.state(), frame.is_some(), input.dt, dim_secs);
+                a.lights = self.aurora_lights;
+            }
             video.format = p.format;
             let height = if p.format.projection == Projection::Flat {
-                s.screen_height
+                s.screen_height + self.floor_lift(anchor, &s)
             } else {
                 0.0
             };
@@ -1688,6 +1791,9 @@ fn further_slot(panel: usize) -> Option<usize> {
 /// How near a flat screen's corner the laser takes hold of it, inside or
 /// out, as a share of how far away the screen is: about 5°.
 const CORNER_REACH: f32 = 0.09;
+/// How far above the aurora's floor a flat screen's lowest edge stays,
+/// metres.
+const FLOOR_CLEARANCE: f32 = 0.1;
 /// The bracket at a corner the laser is near: its strokes' length and
 /// thickness, as shares of how far away the screen is (about 5° and 0.6°).
 const BRACKET_ARM: f32 = 0.085;

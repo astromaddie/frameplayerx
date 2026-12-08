@@ -400,16 +400,18 @@ impl App {
             }
             Cmd::Height(d) => {
                 let movable = self.screen_movable();
+                // From where it shows, held up off the floor or not.
+                let lift = self.shown_floor_lift();
                 // A cinema's room stays put; a flat screen of its own goes up.
                 if let Some(p) = &mut self.playback
                     && (movable || p.format.projection != Projection::Flat)
                 {
-                    let (height, most) = if movable {
-                        (&mut p.settings.screen_height, SCREEN_HEIGHT_MAX)
+                    let (height, most, lift) = if movable {
+                        (&mut p.settings.screen_height, SCREEN_HEIGHT_MAX, lift)
                     } else {
-                        (&mut p.settings.height, 1.0)
+                        (&mut p.settings.height, 1.0, 0.0)
                     };
-                    *height = (*height + d).clamp(-most, most);
+                    *height = (*height + lift + d).clamp(-most, most);
                     p.settings_dirty = true;
                     let metres = format!("{:+.2}", *height);
                     self.ui.toast(tr!("toast-height", metres = metres));
@@ -459,10 +461,12 @@ impl App {
                 }
             }
             Cmd::MoveBegin => {
+                // From where it shows, held up off the floor or not.
+                let lift = self.shown_floor_lift();
                 self.move_start = self
                     .playback
                     .as_ref()
-                    .map(|p| (p.settings.yaw, p.settings.screen_height));
+                    .map(|p| (p.settings.yaw, p.settings.screen_height + lift));
             }
             Cmd::MoveTo { yaw, from, to } => {
                 if let (Some(p), Some((y0, h0))) = (&mut self.playback, self.move_start) {
