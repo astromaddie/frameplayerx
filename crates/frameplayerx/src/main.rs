@@ -18,6 +18,7 @@ mod downloads;
 mod drives;
 mod evdev;
 mod folder_playback;
+mod gaze;
 mod hands_free;
 mod image_cache;
 mod jobs;
@@ -488,8 +489,10 @@ fn run_xr(args: &Args) -> Result<(), Error> {
     // The refresh rate, resolution and foveation in use.
     let mut display: Option<fp_core::display::Display> = None;
     // Each frame's gaze angle from where the head faces, when eye tracking
-    // gave one.
+    // gave one, and how many of those it tracked and were set aside.
     let mut gaze_deg: Vec<f32> = Vec::new();
+    let (mut gaze_tracked, mut gaze_set_aside) = (0usize, 0usize);
+    let mut gaze_check = gaze::GazeCheck::default();
     let layers = session.supports_quad_layers();
     log::info!(
         "UI as compositor quad layers: {}",
@@ -516,12 +519,17 @@ fn run_xr(args: &Args) -> Result<(), Error> {
         let recentred = session.recentred_by(frame.state.predicted_display_time);
         let work = Instant::now();
         let input = session.input(frame.state.predicted_display_time);
-        if let (Some((_, gaze)), Some((_, head))) = (input.gaze, frame.head) {
-            let ahead = head * glam::Vec3::NEG_Z;
-            gaze_deg.push((gaze * glam::Vec3::NEG_Z).angle_between(ahead).to_degrees());
-        }
         let dt = last.elapsed().as_secs_f32().min(0.1);
         last = Instant::now();
+        let read = input.gaze.map(|(_, q)| q * glam::Vec3::NEG_Z);
+        let ahead = frame.head.map(|(_, q)| q * glam::Vec3::NEG_Z);
+        // What foveated rendering and comfort focus follow (see `gaze`).
+        let gaze = gaze_check.check(read, ahead, dt);
+        if let (Some(read), Some(ahead)) = (read, ahead) {
+            gaze_deg.push(read.angle_between(ahead).to_degrees());
+            gaze_tracked += input.gaze_tracked as usize;
+            gaze_set_aside += gaze.is_none() as usize;
+        }
         renderer.begin_frame()?;
         gpu_ms.push(renderer.gpu_times());
         let out = app.frame(
@@ -551,7 +559,7 @@ fn run_xr(args: &Args) -> Result<(), Error> {
         }
         let mut submits = Vec::new();
         if let Some(eyes) = frame.eyes {
-            renderer.set_gaze(input.gaze.map(|(_, q)| q * glam::Vec3::NEG_Z));
+            renderer.set_gaze(gaze);
             if renderer.prepare(session.extent, &eyes, &out.video, &out.quads)?
                 && session.can_reuse_eyes()
             {
@@ -642,14 +650,18 @@ fn run_xr(args: &Args) -> Result<(), Error> {
             if !gaze_deg.is_empty() {
                 gaze_deg.sort_by(f32::total_cmp);
                 let at = |q: f32| gaze_deg[((gaze_deg.len() - 1) as f32 * q) as usize];
+                let n = gaze_deg.len();
                 log::info!(
-                    "eye gaze in {}% of frames, from where the head faces: median {:.0}°, 95% {:.0}°, max {:.0}°",
-                    100 * gaze_deg.len() / frame_ms.len(),
+                    "eye gaze in {}% of frames, from where the head faces: median {:.0}°, 95% {:.0}°, max {:.0}°; tracked {}%, set aside {}%",
+                    100 * n / frame_ms.len(),
                     at(0.5),
                     at(0.95),
-                    at(1.0)
+                    at(1.0),
+                    100 * gaze_tracked / n,
+                    100 * gaze_set_aside / n
                 );
                 gaze_deg.clear();
+                (gaze_tracked, gaze_set_aside) = (0, 0);
             }
             if let Some(pb) = &app.playback {
                 let st = pb.player.stats();

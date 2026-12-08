@@ -1325,8 +1325,10 @@ Changes apply at once, also while a video plays.
   resolution.
 - **Foveated rendering**: the picture keeps full detail within 30° of where
   you look (Low) or 18° (High) and less beyond, where your eyes don't see
-  detail anyway. It follows your eyes; without eye tracking it stays in the
-  middle of each lens. Menus and the pointer always keep full detail.
+  detail anyway. It follows your eyes; without eye tracking, or while eye
+  tracking keeps putting your gaze far to the side of where your head
+  faces, as it can when it goes wrong, it stays in the middle of each lens.
+  Menus and the pointer always keep full detail.
 
 A picture that hasn't changed isn't drawn again: between a film's own
 frames, or while a video is paused, and while your head and eyes are

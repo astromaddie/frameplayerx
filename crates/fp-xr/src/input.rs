@@ -44,6 +44,9 @@ pub struct InputState {
     /// Where the eyes look: origin and orientation (-Z forward) in the play
     /// space, while eye tracking is on.
     pub gaze: Option<(Vec3, Quat)>,
+    /// Whether the runtime tracked [`InputState::gaze`]'s direction this
+    /// frame, rather than estimating it.
+    pub gaze_tracked: bool,
 }
 
 /// An interaction profile the runtime accepted bindings for.
@@ -412,17 +415,21 @@ impl Actions {
                 }
             }
         }
-        out.gaze = self.read_gaze(session, base, time);
+        if let Some((gaze, tracked)) = self.read_gaze(session, base, time) {
+            out.gaze = Some(gaze);
+            out.gaze_tracked = tracked;
+        }
         out
     }
 
-    /// The gaze pose at `time`, while eye tracking is on.
+    /// The gaze pose at `time`, while eye tracking is on, and whether its
+    /// direction was tracked.
     fn read_gaze<G>(
         &self,
         session: &xr::Session<G>,
         base: &xr::Space,
         time: xr::Time,
-    ) -> Option<(Vec3, Quat)> {
+    ) -> Option<((Vec3, Quat), bool)> {
         let (gaze, space) = (self.gaze.as_ref()?, self.gaze_space.as_ref()?);
         let on = gaze.is_active(session, xr::Path::NULL).unwrap_or(false);
         if self.gaze_on.replace(Some(on)) != Some(on) {
@@ -431,9 +438,13 @@ impl Actions {
         let loc = space.locate(base, time).ok().filter(|_| on)?;
         // Runtimes may only estimate where the gaze starts; its direction
         // is what counts.
-        loc.location_flags
+        let flags = loc.location_flags;
+        flags
             .contains(xr::SpaceLocationFlags::ORIENTATION_VALID)
-            .then(|| crate::pose(loc.pose))
+            .then(|| {
+                let tracked = flags.contains(xr::SpaceLocationFlags::ORIENTATION_TRACKED);
+                (crate::pose(loc.pose), tracked)
+            })
     }
 
     /// Short vibration for UI feedback.
