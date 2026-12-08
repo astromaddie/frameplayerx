@@ -509,6 +509,8 @@ pub struct Renderer {
     shown_frame: Option<u64>,
     glow: crate::glow::Glow,
     crop: crate::crop::Crop,
+    /// The flat screen last drawn (see [`Renderer::screen_shape`]).
+    screen_shape: Option<Vec3>,
     /// Times each frame's parts on the GPU, where it has timestamps.
     timer: Option<FrameTimer>,
     /// The parts of the last frame the GPU finished.
@@ -754,6 +756,7 @@ impl Renderer {
                 shown_frame: None,
                 glow: Default::default(),
                 crop: Default::default(),
+                screen_shape: None,
                 timer: FrameTimer::new(&gpu, SLOTS),
                 gpu_times: None,
                 imports: Default::default(),
@@ -1546,6 +1549,13 @@ impl Renderer {
         self.q10c.is_some()
     }
 
+    /// The flat screen last drawn, once a frame of it has been: its width
+    /// and height in metres, and how far round it curves (radians across
+    /// its width). Its shape follows the picture's, bars cropped off.
+    pub fn screen_shape(&self) -> Option<Vec3> {
+        self.screen_shape
+    }
+
     /// The HDR scene peak in nits that tone mapping uses now.
     pub fn hdr_peak(&self) -> f32 {
         self.hdr_peak.peak_nits()
@@ -2144,6 +2154,7 @@ impl Renderer {
             && frame_desc.is_some();
         let crop = if flat { self.crop.shown(now) } else { [0.0; 2] };
         let mut p = params::build(&video, frame_desc.as_ref(), inv, crop);
+        self.screen_shape = flat.then(|| p.screen.xyz());
         if flat && let Some((_, rect)) = &self.subtitles {
             p.overlay = Vec4::from(*rect);
         }

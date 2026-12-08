@@ -4,6 +4,7 @@ use super::theme::Weight;
 use super::widgets::{Kind, ListArea, Tip};
 use super::{Action, View, depth, fmt_time, icons, premium, theme, widgets};
 use crate::playback::{MAX_DELAY_MS, Quality, Timing, TrackKind};
+use crate::settings::SCREEN_HEIGHT_MAX;
 use crate::subtitles::Pick;
 use egui::{Align, Color32, Layout, RichText, Sense, Vec2};
 use fp_core::format::{Projection, StereoLayout, VideoFormat};
@@ -1508,8 +1509,13 @@ pub fn adjust_panel(ctx: &egui::Context, v: &mut View) {
                     0 => format_tab(ui, pb, v.settings, v.actions),
                     1 => {
                         let flat = pb.format.projection == Projection::Flat;
+                        let d = &v.settings.default_view;
+                        let s = &pb.settings;
                         let moved = v.settings.panel_offsets != Default::default()
-                            || (flat && (pb.settings.yaw, pb.settings.pitch) != (0.0, 0.0));
+                            || (flat
+                                && ((s.yaw, s.pitch) != (0.0, 0.0)
+                                    || (s.screen_height, s.screen_distance)
+                                        != (d.screen_height, d.screen_distance)));
                         position_tab(ui, &mut pb.settings, flat, moved, in_cinema, v.actions);
                         let rooms = pb.rooms_offered(v.settings, v.passthrough_available);
                         ui.add_space(6.0);
@@ -1883,26 +1889,45 @@ fn position_tab(
                 2,
             );
         }
-        r.slider(
-            tr!("settings-height"),
-            Some(tr!("adjust-height-desc")),
-            &mut s.height,
-            -1.0..=1.0,
-            d.height,
-            " m",
-            2,
-        );
-        r.slider(
-            tr!("adjust-forward"),
-            Some(tr!("adjust-forward-desc")),
-            &mut s.forward,
-            -1.0..=1.0,
-            d.forward,
-            " m",
-            2,
-        );
+        // A flat screen of its own is raised instead, and its distance is
+        // how near it is; in a cinema, the row places you.
+        if !flat {
+            r.slider(
+                tr!("settings-height"),
+                Some(tr!("adjust-height-desc")),
+                &mut s.height,
+                -1.0..=1.0,
+                d.height,
+                " m",
+                2,
+            );
+            r.slider(
+                tr!("adjust-forward"),
+                Some(tr!("adjust-forward-desc")),
+                &mut s.forward,
+                -1.0..=1.0,
+                d.forward,
+                " m",
+                2,
+            );
+        } else if !in_cinema {
+            r.slider(
+                tr!("settings-height"),
+                Some(tr!("adjust-screen-height-desc")),
+                &mut s.screen_height,
+                -SCREEN_HEIGHT_MAX..=SCREEN_HEIGHT_MAX,
+                d.screen_height,
+                " m",
+                2,
+            );
+        }
     });
-    ui.label(RichText::new(tr!("adjust-position-hint")).color(theme::TEXT_3));
+    let hint = if flat && !in_cinema {
+        tr!("adjust-position-hint-flat")
+    } else {
+        tr!("adjust-position-hint")
+    };
+    ui.label(RichText::new(hint).color(theme::TEXT_3));
     if flat && !in_cinema {
         ui.add_space(6.0);
         widgets::section_label(ui, tr!("adjust-screen"));
@@ -1920,7 +1945,7 @@ fn position_tab(
                 tr!("adjust-width"),
                 Some(tr!("settings-screen-width-desc")),
                 &mut s.screen_width,
-                0.5..=30.0,
+                crate::settings::SCREEN_WIDTH,
                 d.screen_width,
                 " m",
                 1,

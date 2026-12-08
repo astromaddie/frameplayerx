@@ -923,10 +923,14 @@ zoom, height and background, **Picture** for the picture and a 3D video's
 depth and eye alignment, and Sound and subtitles for how far away, how
 big and how high subtitles show.
 
-A flat screen's **Distance**, **Width** and **Curvature** are on the
-Position tab. Its size is its width, so zooming a flat screen with the
-controller makes it wider or narrower, and **Zoom** shows only for 180°,
-360° and fisheye videos.
+A flat screen's **Height**, **Distance**, **Width** and **Curvature** are
+on the Position tab. Its Height raises or lowers the screen itself (the
+subtitles go with it; the control bar and panels stay where they are), as
+the right grip and thumbstick up / down do while the controls are hidden;
+**Forward**, which moves you in a
+180°, 360° or fisheye video, isn't shown, its Distance doing that. Its size
+is its width, so zooming a flat screen with the controller makes it wider
+or narrower, and **Zoom** shows only for 180°, 360° and fisheye videos.
 
 **Crop black bars**, under Flat videos in Settings › Video position, gives
 a flat video with black bars above and below, or beside it, a screen of
@@ -1002,10 +1006,10 @@ how much the screen curves round you, from flat at 0 to its edges 0.8 m
 nearer at 1. They start at row 2 and flat, and a video follows Settings'
 until you change them on its Position tab. In a cinema, zooming with the
 controller moves you a row forward or back, and the Position tab leaves
-out the floating screen's Distance, Width and Curvature, which stay as
-they are for when the cinema doesn't show. Recentering, **Put back** and
-dragging the picture turn the whole cinema with it, and recentering lying
-back tips it back with you. **Screen follows you** stays off in a cinema.
+out the floating screen's Height, Distance, Width and Curvature, which stay
+as they are for when the cinema doesn't show. Recentering, **Put back** and
+dragging the picture with grip and trigger turn the whole cinema with it,
+and recentering lying back tips it back with you. **Screen follows you** stays off in a cinema.
 
 Under **Cinema** in Settings › Video position, whatever background is
 picked there, **Lights while playing** and **Dimming time** set how much of
@@ -1342,12 +1346,15 @@ picture. Play/pause and seeking are under either thumb.
 | Y / D-pad up | Next video | Show or hide the controls |
 | Menu / View | Browse | Recenter |
 | Bumper | Forward 1 minute | Back 1 minute |
-| Grip + thumbstick | Up / down raises or lowers you | Left / right turns the picture, down zooms in, up zooms out |
+| Grip + thumbstick | Up / down raises or lowers you, or a flat screen | Left / right turns the picture, down zooms in, up zooms out |
 | Grip + X / Y | Previous / next [chapter or bookmark](#chapters-and-bookmarks) (back within 3 s of one's start goes to the one before) | Grip + D-pad left: the next [preset](#presets); D-pad up as without the grip |
 | Grip + A | Bookmark where you are | As without the grip |
 | Grip + thumbstick press | Subtitles off, or back on: the ones you had, else those in your language | As without the grip |
-| Hold grip + trigger, move | Drag the picture (a flat screen or the dome follows your hand) | The same |
 | Trigger | Click; on empty space, show or hide the controls | The same |
+| Grip on a panel, or on a flat screen with the controls showing, move | Move it round you and straight up or down | The same |
+| Grip on a flat screen's corner with the controls showing, move | Make the screen bigger or smaller | The same |
+| Hold grip + trigger, move | Swing the picture round you (a flat screen tilts to face you; a 180° or 360° picture turns); a panel you hold tilts the same way | The same |
+| Thumbstick, while holding the picture or a panel | Forward pushes it away, back brings it closer | The same |
 
 On the control bar, point at the speaker for the volume slider above it;
 press the speaker to mute. Pointing along the seek bar shows the time there
@@ -1376,26 +1383,41 @@ you are looking; looking well up or down (lying back, say) counts, a glance
 a little up or down doesn't, so sitting up a flat screen comes back level.
 The browse panel (upright, a little below where you look) and a flat screen
 come back in front of you, wherever you had moved them (a 180° or 360°
-picture keeps its turn). A flat screen opens upright at eye height, the way
-the browse panel faces: where you move it lasts while you watch, and isn't
-kept with the video. Only the control bar is tilted back towards you.
+picture keeps its turn). A flat screen opens upright, the way the browse
+panel faces, at the height and distance set in Settings › Video position:
+which way you turn it lasts while you watch and isn't kept with the video.
+Only the control bar is tilted back towards you.
 
-Each piece moves on its own and takes what hangs off it along. Drag the
-picture (grip + trigger) or use Yaw and Pitch to move a flat screen: the
-control bar and the adjust panel go with it. Hold grip on the control bar
-to move it about the screen: the adjust panel goes with it. Hold grip on
-the adjust panel to move it about the bar. During a 180° or 360° video,
-Yaw, Pitch and dragging turn only the picture; the control bar and adjust
-panel stay where they are. The browse panel (or the keyboard under it)
-moves the same way, with grip, and stays where you leave it. To put them
-all back where they start, press **Put back** at the top of the adjust
-panel's Position tab: a flat screen, the control bar, the adjust panel and
-the browse panel return (a 180° or 360° picture keeps its turn; the
-panel's **Reset** puts the picture's own adjustments back).
+Each piece moves on its own and takes what hangs off it along, and
+everything moves the same way: squeeze a grip on it and move your hand to
+move it round you and straight up or down, upright, with the spot you took
+under the pointer; pull the trigger as well to swing it round you instead,
+tilting to face you, and let the trigger go to move it straight again.
+What you move follows your hand smoothly, without its shake. A flat screen
+takes a grip anywhere off the panels while the controls show (the trigger
+on it is a click, which shows or hides the controls); with them hidden,
+grip and trigger swing it, as Yaw and Pitch do. Point near one of its
+corners and a bracket shows there: grip it and the screen grows or shrinks
+with your hand, keeping its shape and its middle, as Width does. While you
+hold it, push the thumbstick forward to send the screen away or pull it
+back to bring it closer. The control bar and the adjust panel go with it. Hold grip on the
+control bar to move it about the screen: the adjust panel goes with it.
+Hold grip on the adjust panel to move it about the bar. During a 180° or
+360° video, Yaw, Pitch and dragging turn only the picture; the control bar
+and adjust panel stay where they are. The browse panel (or the keyboard
+under it) moves the same way, with grip, and stays where you leave it.
+While you hold a panel, the thumbstick pushes it away or brings it closer
+too, keeping its size, so it looks smaller further away: the browse panel
+goes from 1 m to 3 m. To put
+them all back where they start, press **Put back** at the top of the
+adjust panel's Position tab: a flat screen (at its starting height and
+distance too), the control bar, the adjust panel and the browse panel
+return, each at its usual distance (a 180° or 360° picture keeps its turn;
+the panel's **Reset** puts the picture's own adjustments back).
 
-Drags, turns, tilts and zoom count as adjustments: keep them for that video
-with **Save for this video** on the adjust panel, or press the left
-thumbstick to undo them.
+Drags, turns, tilts, zoom and a flat screen's height and distance count as
+adjustments: keep them for that video with **Save for this video** on the
+adjust panel, or press the left thumbstick to undo them.
 
 ### Watching lying down
 
@@ -1443,8 +1465,9 @@ controller's grip held, and changes it there; one left at **Same as press**
 does what it does without the grip. **Reset to defaults** puts this layout
 back. For example, to zoom with the right thumbstick, set the right
 controller's thumbstick **↑↓ Up / down** (or **Grip + ↑↓**) to Zoom. The
-trigger, grip + trigger drags, both grips, menu paging and slider steps
-are fixed.
+trigger, a grip on a panel or flat screen, grip + trigger, the thumbstick
+while you hold something, both grips, menu paging and slider steps are
+fixed.
 
 ### Bluetooth and USB devices
 
@@ -1487,9 +1510,9 @@ To begin with:
 | `Q` | Next preset |
 | `W` / `S` and `A` / `D` | Tilt and turn the picture |
 | `=` / `-` | Zoom in / out |
-| `Shift + ↑` / `Shift + ↓` | Raise or lower yourself |
-| Mouse left click | Click; on empty space, show or hide the controls; drag on empty space to move the picture |
-| `Alt + left drag` | Drag a panel to move it |
+| `Shift + ↑` / `Shift + ↓` | Raise or lower yourself, or a flat screen |
+| Mouse left click | Click; on empty space, show or hide the controls; drag on empty space to move a flat screen round you and up or down, or turn a 180° or 360° picture |
+| `Alt + left drag` | Drag a panel to move it; on empty space, swing a flat screen round you |
 
 Moving or clicking a VR controller switches back to that controller's ray at
 once; nudging the mouse brings the mouse dot back.

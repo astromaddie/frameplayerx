@@ -83,11 +83,18 @@ impl App {
         self.settings.panel_offsets = self.offsets;
         if let Some(p) = &mut self.playback
             && p.format.projection == Projection::Flat
-            && (p.settings.yaw, p.settings.pitch) != (0.0, 0.0)
         {
             // Its place isn't kept with the video, so nothing is left to save.
             p.settings.yaw = 0.0;
             p.settings.pitch = 0.0;
+            // Moving it by hand sets its height and distance too, which are
+            // kept with the video.
+            let d = self.settings.default_view;
+            let start = (d.screen_height, d.screen_distance);
+            if (p.settings.screen_height, p.settings.screen_distance) != start {
+                (p.settings.screen_height, p.settings.screen_distance) = start;
+                p.settings_dirty = true;
+            }
         }
     }
 
@@ -105,21 +112,25 @@ impl App {
     }
 
     /// Squeezing a grip on the library panel, the control bar, the adjust
-    /// panel or the performance overlay moves it round the viewer with that
-    /// hand; where it is let go is saved: the bar's relative to a flat screen,
-    /// the adjust panel's relative to the bar, so each goes along when what it
-    /// is placed from moves. Squeezing one on the keyboard moves the panel it
-    /// types into, and the keyboard with it; on the audio and subtitles
-    /// picker, the bar it sits on. The picture itself is dragged with grip
-    /// and trigger (see `controls`).
+    /// panel or the performance overlay takes hold of it with that hand: it
+    /// moves straight round the viewer and up or down, or with the trigger
+    /// as well, tilts to face them as it goes, as the picture does (see
+    /// `controls`). Where it is let go is saved: the bar's relative to a flat
+    /// screen, the adjust panel's relative to the bar, so each goes along
+    /// when what it is placed from moves. Squeezing one on the keyboard moves
+    /// the panel it types into, and the keyboard with it; on the audio and
+    /// subtitles picker, the bar it sits on.
+    /// While one is held, that hand's thumbstick pushes it back or pulls it
+    /// in, keeping its size, so it looks smaller further away.
     pub(super) fn move_panels(
         &mut self,
         grab: Option<(usize, usize)>,
         hands: &[Hand; 2],
         anchor: Mat4,
+        dt: f32,
         buzz: &mut Vec<(usize, f32, i64)>,
     ) {
-        use crate::controls::{GRIP, angles, wrap};
+        use crate::controls::{GRIP, GRIP_HOLD, angles, pushed, rise, tilting, wrap};
         // The adjust panel sits beside the control bar, turned with the
         // picture; the library panel and the overlay are placed in the room.
         let room = anchor.to_scale_rotation_translation().1;
@@ -132,7 +143,7 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.format.projection == Projection::Flat);
         let under = if flat {
-            rotation(self.picture_anchor(anchor))
+            rotation(self.picture_anchor(anchor, false))
         } else {
             room
         };
@@ -153,51 +164,185 @@ impl App {
         if let Some((panel, hand)) = grab
             && let Some((_, rot)) = hands[hand].aim
         {
-            let start = match panel {
-                MAIN => self.offsets.main,
-                ADJUST => self.offsets.adjust,
-                PERF => self.offsets.perf,
-                _ => self.offsets.bar,
-            };
-            self.panel_drag = Some(PanelDrag {
+            let start = angles(rot, frame_of(panel));
+            self.panel_drag = Some(panel_drag(
+                &self.offsets,
                 panel,
                 hand,
-                start: angles(rot, frame_of(panel)),
-                from: start,
-            });
+                start,
+                false,
+                &hands[hand],
+            ));
             buzz.push((hand, 0.3, 14));
         }
-        let Some(PanelDrag {
-            panel,
-            hand,
-            start: (y0, p0),
-            from: [oy, op],
-        }) = self.panel_drag
-        else {
+        let Some(mut d) = self.panel_drag else {
             return;
         };
-        let h = &hands[hand];
-        if h.squeeze > GRIP * 0.6 {
-            if let Some((_, rot)) = h.aim {
-                let (y, p) = angles(rot, frame_of(panel));
-                let yaw = wrap(oy + wrap(y - y0));
-                let to = [yaw, (op + p - p0).clamp(-45.0, 45.0)];
-                match panel {
-                    MAIN => self.offsets.main = to,
-                    ADJUST => self.offsets.adjust = to,
-                    PERF => self.offsets.perf = to,
-                    _ => self.offsets.bar = to,
+        let h = &hands[d.hand];
+        if h.squeeze <= GRIP * GRIP_HOLD {
+            self.panel_drag = None;
+            self.settings.panel_offsets = self.offsets;
+            return;
+        }
+        let slot = further_slot(d.panel).unwrap_or(0);
+        if let Some((_, rot)) = h.aim {
+            let (y, p) = angles(rot, frame_of(d.panel));
+            let tilts = tilting(d.tilts, h.trigger);
+            if tilts != d.tilts {
+                // The other way of moving, from where it is now.
+                d = panel_drag(&self.offsets, d.panel, d.hand, (y, p), tilts, h);
+            }
+            let turn = Vec2::new(wrap(y - d.start.0), p - d.start.1);
+            let hold = if d.tilts { h.trigger } else { h.squeeze };
+            if let Some(turn) = d.steady.step(turn, hold, dt) {
+                let [oy, op] = d.from;
+                let yaw = wrap(oy + turn.x);
+                if d.tilts {
+                    *turn_of(&mut self.offsets, d.panel) = [yaw, (op + turn.y).clamp(-45.0, 45.0)];
+                } else {
+                    *turn_of(&mut self.offsets, d.panel) = [yaw, op];
+                    // Up the panel's face, keeping the spot taken under the
+                    // pointer.
+                    let (distance, normal) = panel_plane(d.panel, op);
+                    let (from, to) = (d.start.1 - normal, d.start.1 + turn.y - normal);
+                    self.offsets.raised[slot] =
+                        (d.raised + rise(distance, from, to)).clamp(-distance, distance);
                 }
                 self.last_activity = Instant::now();
             }
-        } else {
-            self.panel_drag = None;
-            self.settings.panel_offsets = self.offsets;
         }
+        let f = &mut self.offsets.further[slot];
+        *f = (pushed(1.0 + *f, h.stick.y, dt) - 1.0).clamp(*FURTHER.start(), *FURTHER.end());
+        self.panel_drag = Some(d);
+    }
+
+    /// A flat screen of its own as it is drawn: its pose and its shape (see
+    /// [`Renderer::screen_shape`]), once a frame of it has been.
+    fn screen_geometry(&self, anchor: Mat4) -> Option<(Mat4, Vec3)> {
+        let p = self.playback.as_ref().filter(|_| self.screen_movable())?;
+        let s = p.shown_settings(&self.settings.default_view);
+        let pose = flat_screen_pose(anchor, s.yaw, s.pitch, s.screen_distance, s.screen_height);
+        Some((pose, self.screen_shape?))
+    }
+
+    /// With the laser showing, pointing near a flat screen's corner shows a
+    /// bracket there, and a grip squeezed there takes hold of the corner:
+    /// the screen grows or shrinks to keep it under the pointer, keeping its
+    /// shape and its middle, steadied as any drag, and the thumbstick pushes
+    /// it away or brings it closer, as while moving it. Returns `grip`, a
+    /// grip squeezed off the panels, unless it took a corner.
+    pub(super) fn resize_screen(
+        &mut self,
+        grip: Option<usize>,
+        hands: &[Hand; 2],
+        anchor: Mat4,
+        dt: f32,
+        buzz: &mut Vec<(usize, f32, i64)>,
+    ) -> Option<usize> {
+        use crate::controls::{GRIP, GRIP_HOLD, Steady, angles, pushed, wrap};
+        let room = anchor.to_scale_rotation_translation().1;
+        let geometry = self
+            .screen_geometry(anchor)
+            .filter(|_| self.pointer.rays_shown);
+        // Where each ray meets the screen, if on it or near enough a corner,
+        // and how near a corner counts.
+        let meets = |h: &Hand| {
+            let (pose, shape) = geometry?;
+            let (origin, rot) = h.aim?;
+            let (t, at) = on_screen(pose, shape, origin, rot * Vec3::NEG_Z)?;
+            let reach = (pose.w_axis.truncate() - origin).length() * CORNER_REACH;
+            let edges = shape.truncate() / 2.0 + Vec2::splat(reach);
+            (at.abs().cmple(edges).all()).then_some((t, at, reach))
+        };
+        let near = |h: &Hand| {
+            let (_, at, reach) = meets(h)?;
+            near_corner(at, geometry?.1.truncate(), reach)
+        };
+        // The rays end on the screen, so you can see what they point at.
+        for (i, h) in hands.iter().enumerate() {
+            let off_panels = self.pointer.aims[i].is_some_and(|a| a.hit.is_none());
+            self.pointer.screen_reach[i] = meets(h).filter(|_| off_panels).map(|(t, _, _)| t);
+        }
+        let mut grip = grip;
+        if self.screen_resize.is_none()
+            && let Some(i) = grip
+            && let (Some(corner), Some((_, rot))) = (near(&hands[i]), hands[i].aim)
+            && let Some(p) = &self.playback
+        {
+            self.screen_resize = Some(ScreenResize {
+                hand: i,
+                corner,
+                start: angles(rot, room),
+                from: p.settings.screen_width,
+                steady: Steady::start(hands[i].squeeze),
+            });
+            buzz.push((i, 0.3, 14));
+            grip = None;
+        }
+        let Some(mut r) = self.screen_resize else {
+            // Shown only while nothing else is being moved, with a tick as
+            // the laser comes onto a corner.
+            let moving =
+                self.panel_drag.is_some() || self.drag_start.is_some() || self.move_start.is_some();
+            let active = self.pointer.active;
+            let hover = (!moving && self.pointer.screen_reach[active].is_some())
+                .then(|| geometry.zip(near(&hands[active])))
+                .flatten();
+            if let Some(((pose, shape), corner)) = hover {
+                self.corner_cue = Some((pose, shape, corner, false));
+                if self.corner_hover != Some(corner) {
+                    buzz.push((active, 0.15, 8));
+                }
+            }
+            self.corner_hover = hover.map(|(_, corner)| corner);
+            return grip;
+        };
+        self.corner_hover = None;
+        let h = &hands[r.hand];
+        if h.squeeze <= GRIP * GRIP_HOLD || geometry.is_none() {
+            self.screen_resize = None;
+            return grip;
+        }
+        let shown = self
+            .playback
+            .as_ref()
+            .map(|p| p.shown_settings(&self.settings.default_view).screen_width);
+        if let (Some((origin, rot)), Some((pose, shape)), Some(p), Some(shown)) =
+            (h.aim, geometry, &mut self.playback, shown)
+        {
+            let (yaw, pitch) = angles(rot, room);
+            let turn = Vec2::new(wrap(yaw - r.start.0), pitch - r.start.1);
+            if let Some(at) = r.steady.step(turn, h.squeeze, dt) {
+                let (yaw, pitch) = (
+                    (r.start.0 + at.x).to_radians(),
+                    (r.start.1 + at.y).to_radians(),
+                );
+                let dir = room
+                    * Vec3::new(
+                        -yaw.sin() * pitch.cos(),
+                        pitch.sin(),
+                        -yaw.cos() * pitch.cos(),
+                    );
+                if let Some((_, on)) = on_screen(pose, shape, origin, dir) {
+                    let scale = corner_scale(on, shape.truncate(), r.corner);
+                    let width = (shown * scale).clamp(*SCREEN_WIDTH.start(), *SCREEN_WIDTH.end());
+                    p.settings_dirty |= width != p.settings.screen_width;
+                    p.settings.screen_width = width;
+                }
+            }
+            let d = pushed(p.settings.screen_distance, h.stick.y, dt).clamp(1.0, 20.0);
+            p.settings_dirty |= d != p.settings.screen_distance;
+            p.settings.screen_distance = d;
+            self.corner_cue = Some((pose, shape, r.corner, true));
+        }
+        self.last_activity = Instant::now();
+        self.screen_resize = Some(r);
+        grip
     }
 
     pub fn frame(&mut self, renderer: &mut Renderer, input: FrameInput) -> FrameOutput {
         self.update();
+        self.screen_shape = renderer.screen_shape();
         if input.recentred {
             self.recenter();
             self.mouse.reseed_on_recenter();
@@ -378,11 +523,12 @@ impl App {
                 // Level at start; a recenter faces where you look, and so
                 // does the start with hands-free navigation, which reaches
                 // only what is in front of the head.
-                self.anchor = Some(if self.anchor.is_some() || self.settings.hands_free {
+                let anchor = if self.anchor.is_some() || self.settings.hands_free {
                     anchor_facing(pos, rot)
                 } else {
                     anchor_from_head(pos, rot)
-                });
+                };
+                self.anchor = Some(anchor);
                 self.reanchor = false;
             } else if let Some(anchor) = self.anchor
                 && self.follows()
@@ -422,32 +568,59 @@ impl App {
     }
 
     /// The picture: what its yaw and pitch turn (by dragging it, or the
-    /// Position sliders). A flat screen and the subtitles are placed from
-    /// it; a 180°/360° picture turns the same way. A flat screen starts
-    /// upright, straight ahead at eye height.
-    fn picture_anchor(&self, anchor: Mat4) -> Mat4 {
+    /// Position sliders). A flat screen, the control bar and a cinema are
+    /// placed from it; a 180°/360° picture turns the same way. A flat
+    /// screen starts upright, straight ahead at eye height. With `raised`,
+    /// also turned up to the middle of a flat screen Height has raised: the
+    /// subtitles go with the screen, the panels don't.
+    fn picture_anchor(&self, anchor: Mat4, raised: bool) -> Mat4 {
         match &self.playback {
             Some(p) => {
                 let s = p.shown_settings(&self.settings.default_view);
-                turned_with_picture(anchor, s.yaw, s.pitch)
+                let lift = if raised { self.screen_lift(p, &s) } else { 0.0 };
+                turned_with_picture(anchor, s.yaw, s.pitch + lift)
             }
             None => anchor,
         }
     }
 
-    /// The player, which the control bar is placed from (see
-    /// [`player_frame`]).
-    fn player_anchor(&self, anchor: Mat4) -> Mat4 {
-        self.player_turned(anchor, self.offsets.bar)
+    /// How many degrees a raised flat screen's middle has gone up (see
+    /// [`screen_lift_deg`]); none in a cinema, whose room isn't raised.
+    fn screen_lift(&self, p: &Playback, s: &fp_core::view::ViewSettings) -> f32 {
+        if p.format.projection == Projection::Flat && !self.cinema.showing {
+            screen_lift_deg(s.screen_distance, s.screen_height, s.pitch)
+        } else {
+            0.0
+        }
     }
 
-    /// [`player_frame`] for the playing video, then turned `bar`.
-    fn player_turned(&self, anchor: Mat4, bar: [f32; 2]) -> Mat4 {
+    /// A flat video on a screen of its own, not in a cinema: the trigger
+    /// drags it and Height raises it.
+    pub(super) fn screen_movable(&self) -> bool {
+        self.playback
+            .as_ref()
+            .is_some_and(|p| p.format.projection == Projection::Flat)
+            && !self.cinema.showing
+    }
+
+    /// The player, which the control bar is placed from (see
+    /// [`player_frame`]).
+    /// It starts turned [`BAR_DOWN_DEG`] down, as if the bar had been moved
+    /// there, and the adjust panel placed from it goes along.
+    fn player_anchor(&self, anchor: Mat4) -> Mat4 {
+        let [yaw, pitch] = self.offsets.bar;
+        self.player_turned(anchor, [yaw, pitch - BAR_DOWN_DEG], false)
+    }
+
+    /// [`player_frame`] for the playing video, then turned `bar`; `raised`
+    /// as for [`App::picture_anchor`].
+    fn player_turned(&self, anchor: Mat4, bar: [f32; 2], raised: bool) -> Mat4 {
         match &self.playback {
             Some(p) => {
                 let s = p.shown_settings(&self.settings.default_view);
                 let flat = p.format.projection == Projection::Flat;
-                player_frame(anchor, flat, [s.yaw, s.pitch], bar)
+                let lift = if raised { self.screen_lift(p, &s) } else { 0.0 };
+                player_frame(anchor, flat, [s.yaw, s.pitch + lift], bar)
             }
             None => player_frame(anchor, false, [0.0; 2], bar),
         }
@@ -584,19 +757,34 @@ impl App {
                 bar_anchor
             }
         };
+        let bar_k = self.nearer_or_further(BAR);
+        let [main_up, adjust_up, bar_up, perf_up] = self.offsets.raised;
         // To the right, clear of the control bar's end as it grows with the
-        // interface size.
-        let half_angle = |w: f32| (w / 2.0 / 1.05).atan().to_degrees();
+        // interface size or comes closer.
+        let half_angle = |w: f32, d: f32| (w / 2.0 / d).atan().to_degrees();
         let bar = &self.panels[BAR];
-        let beside = -52.0 - (half_angle(bar.size.x) - half_angle(bar.base_size().x));
+        let beside = -ADJUST_BESIDE_DEG
+            - (half_angle(bar.size.x, BAR_DISTANCE * bar_k)
+                - half_angle(bar.base_size().x, BAR_DISTANCE));
         let [my, mp] = self.offsets.main;
         let [ay, ap] = self.offsets.adjust;
-        self.panels[MAIN].pose = place_below(anchor, my, mp, 1.5, BELOW_DEG);
-        self.panels[BAR].pose = place(bar_anchor, 0.0, 1.05, -0.32, 22.0);
+        let main_k = self.nearer_or_further(MAIN);
+        let main_d = LIBRARY_DISTANCE * main_k;
+        self.panels[MAIN].pose = place_below(anchor, my, mp, main_d, BELOW_DEG)
+            * Mat4::from_translation(Vec3::new(0.0, main_up * main_k, 0.0));
+        // Pushed back or pulled in, it stays as far below where you look.
+        let bar_drop = (bar_up - 0.32) * bar_k;
+        self.panels[BAR].pose = place(bar_anchor, 0.0, BAR_DISTANCE * bar_k, bar_drop, 22.0);
         // Above the picture, clear of what you watch: a default screen's top
-        // edge is about 23° up.
-        self.panels[WAKE].pose =
-            place_around(self.player_turned(anchor, [0.0; 2]), 0.0, 30.0, 1.05, 0.0);
+        // edge is about 23° up. It goes up with a raised screen, which would
+        // otherwise cover it.
+        self.panels[WAKE].pose = place_around(
+            self.player_turned(anchor, [0.0; 2], true),
+            0.0,
+            30.0,
+            1.05,
+            0.0,
+        );
         // Each scroll strip's left edge meets its panel's body, which stops
         // short of the panel's edge by the room for its shadow.
         for (strip, &owner) in self.scroll_strips.iter_mut().zip(&SCROLLED) {
@@ -622,12 +810,27 @@ impl App {
             .map(|&i| self.panels[i].size.y)
             .reduce(|a, b| a + b);
         self.panels[TOAST].pose = toast_pose(&self.panels[BAR], above, &self.panels[TOAST]);
-        self.panels[ADJUST].pose = place_around(adjust_anchor, beside + ay, ap, 1.15, 0.0);
+        let adjust_k = self.nearer_or_further(ADJUST);
+        let adjust_d = ADJUST_DISTANCE * adjust_k;
+        // Moved straight up or down, the bar takes it along too.
+        let adjust_lift = adjust_up * adjust_k + bar_up * bar_k;
+        self.panels[ADJUST].pose =
+            place_around(adjust_anchor, beside + ay, ap, adjust_d, adjust_lift);
         // The keyboard sits below the panel it types into, turned with it, so
         // it is where that panel was moved to.
+        let up_deg = |lift: f32, distance: f32| lift.atan2(distance).to_degrees();
         let (kb_from, [ky, kp]) = match kb_target {
-            Some(ADJUST) => (adjust_anchor, [beside + ay, ap]),
-            Some(_) => (anchor, [my, mp - BELOW_DEG]),
+            Some(ADJUST) => (
+                adjust_anchor,
+                [beside + ay, ap + up_deg(adjust_lift, adjust_d)],
+            ),
+            Some(_) => (
+                anchor,
+                [
+                    my,
+                    mp - BELOW_DEG + up_deg(main_up, panel_plane(MAIN, mp).0),
+                ],
+            ),
             None => (anchor, [0.0, 0.0]),
         };
         let kb_anchor = place_around(kb_from, ky, kp, 0.0, 0.0);
@@ -650,7 +853,25 @@ impl App {
             self.perf.size.x,
         );
         let [py, pp] = self.offsets.perf;
-        self.perf.pose = place_around(anchor, start + py, pp, PERF_DISTANCE, 0.0);
+        let perf_k = self.nearer_or_further(PERF);
+        let perf_d = PERF_DISTANCE * perf_k;
+        let perf_lift = perf_up - straight_down(PERF_DISTANCE);
+        self.perf.pose = place_around(anchor, start + py, pp, perf_d, perf_lift * perf_k);
+
+        let (offsets, kb_on_bar) = (self.offsets, kb_target == Some(TRACKS));
+        for (i, p) in self.panels.iter_mut().enumerate() {
+            p.set_distance_factor(panel_distance_factor(&offsets, i, kb_on_bar));
+        }
+        for (strip, &owner) in self.scroll_strips.iter_mut().zip(&SCROLLED) {
+            strip.set_distance_factor(panel_distance_factor(&offsets, owner, kb_on_bar));
+        }
+        self.perf.set_distance_factor(self.nearer_or_further(PERF));
+    }
+
+    /// How many times its usual distance `panel` is, having been pushed back
+    /// or pulled in (1 for one that can't be).
+    fn nearer_or_further(&self, panel: usize) -> f32 {
+        further_slot(panel).map_or(1.0, |i| 1.0 + self.offsets.further[i])
     }
 
     /// Pointer rays (or with `head`, the head's, or the mouse's) to panel
@@ -667,6 +888,8 @@ impl App {
         buzz: &mut Vec<(usize, f32, i64)>,
     ) -> Option<(usize, egui::Pos2)> {
         self.pointer.rays_shown = self.any_ui();
+        self.corner_cue = None;
+        self.pointer.screen_reach = [None; 2];
         let pressing = self.head_pointer.send_click(&mut pointable(
             &mut self.panels,
             &mut self.perf,
@@ -679,7 +902,7 @@ impl App {
                 head,
                 !pressing,
             );
-            self.controller(input, hit.is_some(), false, anchor, buzz);
+            self.controller(input, hit.is_some(), (false, None), anchor, buzz);
             self.keyboard_and_mouse(input, km_events, Vec::new(), hit.is_some(), 0.0, buzz);
             return hit;
         }
@@ -709,9 +932,10 @@ impl App {
                 mouse_frame.left_transition,
                 over_ui,
                 self.playback.is_some(),
+                self.screen_movable(),
                 &mut outside_cmds,
             );
-            self.controller(input, over_ui, false, anchor, buzz);
+            self.controller(input, over_ui, (false, None), anchor, buzz);
             self.keyboard_and_mouse(
                 input,
                 km_events,
@@ -727,12 +951,15 @@ impl App {
             &input.hands,
             input.dt,
         );
-        self.move_panels(routed.grab, &input.hands, anchor, buzz);
+        self.move_panels(routed.grab, &input.hands, anchor, input.dt, buzz);
         if let Some(hand) = routed.pressed {
             buzz.push((hand, 0.2, 8));
         }
-        let over_ui = routed.over_ui || self.panel_drag.is_some();
-        self.controller(input, over_ui, routed.click_outside, anchor, buzz);
+        let grip_outside =
+            self.resize_screen(routed.grip_outside, &input.hands, anchor, input.dt, buzz);
+        let over_ui = routed.over_ui || self.panel_drag.is_some() || self.screen_resize.is_some();
+        let outside = (routed.click_outside, grip_outside);
+        self.controller(input, over_ui, outside, anchor, buzz);
         self.keyboard_and_mouse(input, km_events, Vec::new(), over_ui, 0.0, buzz);
         None
     }
@@ -746,7 +973,7 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.format.projection == Projection::Flat);
         let under = if flat {
-            rotation(self.picture_anchor(anchor))
+            rotation(self.picture_anchor(anchor, false))
         } else {
             room
         };
@@ -982,14 +1209,19 @@ impl App {
             video.background = [0.0; 4];
         }
         let anchor_rot = anchor.to_scale_rotation_translation().1;
-        let player = self.picture_anchor(anchor);
+        let player = self.picture_anchor(anchor, false);
         let mut showing = false;
         if let (Some(p), Some(mut s)) = (&self.playback, shown) {
             frame = p.player.current_frame();
             video.format = p.format;
-            video.screen_pose = place(player, 0.0, s.screen_distance, 0.0, 0.0);
+            let height = if p.format.projection == Projection::Flat {
+                s.screen_height
+            } else {
+                0.0
+            };
+            video.screen_pose = flat_screen_pose(anchor, s.yaw, s.pitch, s.screen_distance, height);
             video.anchor = anchor_rot;
-            let mut subtitles = player;
+            let mut subtitles = self.picture_anchor(anchor, true);
             // Only the room this video wants stays in memory, and it is read
             // while the video opens, to be ready when it shows.
             renderer.keep_cinema(p.wanted_room(&self.settings));
@@ -1128,6 +1360,9 @@ impl App {
             layers.extend(self.pointer.ray_layers(eye, any_ui));
         } else {
             quads.extend(self.pointer.quads(eye, any_ui));
+        }
+        if let Some((pose, shape, corner, held)) = self.corner_cue {
+            quads.extend(corner_bracket(pose, shape, corner, held, eye));
         }
         (quads, layers)
     }
@@ -1434,11 +1669,125 @@ fn toast_pose(bar: &Panel, above: Option<f32>, toast: &Panel) -> Mat4 {
     bar.pose * Mat4::from_translation(Vec3::new(0.0, y, 0.0))
 }
 
+/// How far a held panel can be pushed back or pulled in, as a share of its
+/// usual distance: the library goes from 1 m to 3 m.
+const FURTHER: std::ops::RangeInclusive<f32> = -1.0 / 3.0..=1.0;
+
+/// Where `panel`'s push or pull is kept in the panel offsets; none for one
+/// that can't be moved.
+fn further_slot(panel: usize) -> Option<usize> {
+    match panel {
+        MAIN => Some(0),
+        ADJUST => Some(1),
+        BAR => Some(2),
+        PERF => Some(3),
+        _ => None,
+    }
+}
+
+/// How near a flat screen's corner the laser takes hold of it, inside or
+/// out, as a share of how far away the screen is: about 5°.
+const CORNER_REACH: f32 = 0.09;
+/// The bracket at a corner the laser is near: its strokes' length and
+/// thickness, as shares of how far away the screen is (about 5° and 0.6°).
+const BRACKET_ARM: f32 = 0.085;
+const BRACKET_WIDTH: f32 = 0.01;
+
+/// The bracket at a flat screen's `corner` (x and y each 1 or -1) the laser
+/// is near, or that a grip has taken hold of (`held`): two strokes along its
+/// edges, just outside them.
+fn corner_bracket(pose: Mat4, shape: Vec3, corner: Vec2, held: bool, eye: Vec3) -> [QuadDraw; 2] {
+    let distance = (pose.w_axis.truncate() - eye).length();
+    let (arm, width) = (distance * BRACKET_ARM, distance * BRACKET_WIDTH);
+    let (at, across) = screen_point(shape, corner * shape.truncate() / 2.0);
+    let (across, up) = (across * corner.x, Vec3::Y * corner.y);
+    // Out from the corner by the strokes' width, and as far towards the eye.
+    let tip = at + (across + up + Vec3::Z) * width;
+    let world = |p: Vec3| pose.transform_point3(p);
+    let color = if held {
+        [0.55, 0.75, 1.0, 1.0]
+    } else {
+        [0.85; 4]
+    };
+    // Each runs on past the tip by half its width, so the two meet square.
+    let end = |toward: Vec3| {
+        let from = tip + toward * width / 2.0;
+        QuadDraw::line(world(from), world(tip - toward * arm), width, eye, color)
+    };
+    [end(across), end(up)]
+}
+
+/// How far the library panel, the adjust panel and the control bar sit,
+/// before being pushed back or pulled in.
+const LIBRARY_DISTANCE: f32 = 1.5;
+const ADJUST_DISTANCE: f32 = 1.15;
+const BAR_DISTANCE: f32 = 1.05;
+
+/// Where `panel`'s turn and tilt are kept.
+fn turn_of(offsets: &mut crate::settings::PanelOffsets, panel: usize) -> &mut [f32; 2] {
+    match panel {
+        MAIN => &mut offsets.main,
+        ADJUST => &mut offsets.adjust,
+        PERF => &mut offsets.perf,
+        _ => &mut offsets.bar,
+    }
+}
+
+/// `panel` taken by `hand`'s grip while it points at `start`, tilting or
+/// moving straight from where it is.
+fn panel_drag(
+    offsets: &crate::settings::PanelOffsets,
+    panel: usize,
+    hand: usize,
+    start: (f32, f32),
+    tilts: bool,
+    h: &Hand,
+) -> PanelDrag {
+    let mut offsets = *offsets;
+    PanelDrag {
+        panel,
+        hand,
+        tilts,
+        start,
+        from: *turn_of(&mut offsets, panel),
+        raised: further_slot(panel).map_or(0.0, |i| offsets.raised[i]),
+        steady: crate::controls::Steady::start(if tilts { h.trigger } else { h.squeeze }),
+    }
+}
+
+/// What `panel`, tilted `pitch` degrees, moves straight up and down along:
+/// how far that is at its usual distance, and how far up (degrees) it
+/// faces from.
+fn panel_plane(panel: usize, pitch: f32) -> (f32, f32) {
+    match panel {
+        MAIN => (LIBRARY_DISTANCE * BELOW_DEG.to_radians().cos(), pitch),
+        ADJUST => (ADJUST_DISTANCE, pitch),
+        BAR => (BAR_DISTANCE, pitch - BAR_DOWN_DEG),
+        _ => (PERF_DISTANCE, pitch),
+    }
+}
+
+/// How many times its usual distance `panel` is, for how far a ray may
+/// wander on it (see [`crate::world::Panel::set_distance_factor`]): what
+/// sits on the control bar goes back or comes in with it.
+fn panel_distance_factor(
+    offsets: &crate::settings::PanelOffsets,
+    panel: usize,
+    kb_on_bar: bool,
+) -> f32 {
+    let slot = match panel {
+        TRACKS | CLOCK | SKIP | TOAST => further_slot(BAR),
+        KEYBOARD if kb_on_bar => further_slot(BAR),
+        _ => further_slot(panel),
+    };
+    slot.map_or(1.0, |i| 1.0 + offsets.further[i])
+}
+
 /// Degrees left of forward where the performance overlay starts: just clear of
 /// the library panel and the control bar, given their widths and its own.
 fn perf_start_yaw(library: f32, bar: f32, perf: f32) -> f32 {
     let half = |width: f32, distance: f32| (width / 2.0 / distance).atan().to_degrees();
-    half(library, 1.5).max(half(bar, 1.05)) + 2.0 + half(perf, PERF_DISTANCE)
+    half(library, LIBRARY_DISTANCE).max(half(bar, BAR_DISTANCE)) + 2.0 + half(perf, PERF_DISTANCE)
 }
 
 /// The overlay's rows for the open video; none without a picture.
@@ -1507,6 +1856,105 @@ mod tests {
         app.ui.opening = None;
         app.update_visibility();
         assert!(app.panels[MAIN].visible);
+    }
+
+    #[test]
+    fn a_held_panel_is_pushed_back_and_kept_in_reach() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        let distance = |app: &App| app.panels[MAIN].pose.w_axis.truncate().length();
+        app.place_panels(Mat4::IDENTITY, None);
+        assert!((distance(&app) - 1.5).abs() < 1e-3);
+        app.offsets.further[0] = 1.0;
+        app.place_panels(Mat4::IDENTITY, None);
+        assert!((distance(&app) - 3.0).abs() < 1e-3);
+        // Pulled in while held, it stops at 1 m.
+        let mut hands = [Hand::default(), Hand::default()];
+        hands[1].squeeze = 1.0;
+        hands[1].stick = Vec2::new(0.0, -1.0);
+        app.panel_drag = Some(panel_drag(
+            &app.offsets,
+            MAIN,
+            1,
+            (0.0, 0.0),
+            false,
+            &hands[1],
+        ));
+        for _ in 0..30 {
+            app.move_panels(None, &hands, Mat4::IDENTITY, 0.1, &mut Vec::new());
+        }
+        app.place_panels(Mat4::IDENTITY, None);
+        assert!((distance(&app) - 1.0).abs() < 1e-3, "{}", distance(&app));
+    }
+
+    #[test]
+    fn the_adjust_panel_keeps_its_place_beside_the_bar() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        let beside = |app: &mut App| {
+            app.place_panels(Mat4::IDENTITY, None);
+            app.panels[BAR].pose.inverse() * app.panels[ADJUST].pose
+        };
+        let lower = beside(&mut app);
+        // As before the bar started lower: as if moved back up.
+        app.offsets.bar = [0.0, BAR_DOWN_DEG];
+        assert!(beside(&mut app).abs_diff_eq(lower, 1e-4));
+        // The bar moved straight, or turned aside, takes it along.
+        app.offsets.raised[2] = 0.1;
+        assert!(beside(&mut app).abs_diff_eq(lower, 1e-4));
+        app.offsets.bar = [10.0, -5.0];
+        assert!(beside(&mut app).abs_diff_eq(lower, 1e-4));
+    }
+
+    #[test]
+    fn a_held_panel_moves_straight_or_with_the_trigger_tilts() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        let aimed = |pitch: f32| Some((Vec3::ZERO, Quat::from_rotation_x(pitch.to_radians())));
+        let mut hands = [Hand::default(), Hand::default()];
+        hands[1].squeeze = 1.0;
+        hands[1].aim = aimed(-7.0);
+        let hold = |app: &mut App, hands: &[Hand; 2], grab| {
+            app.move_panels(grab, hands, Mat4::IDENTITY, 0.1, &mut Vec::new());
+            for _ in 0..30 {
+                app.move_panels(None, hands, Mat4::IDENTITY, 0.1, &mut Vec::new());
+            }
+        };
+        // The grip alone: 10° up the pointer, straight up, staying upright,
+        // and the spot taken stays under it.
+        hold(&mut app, &hands, Some((MAIN, 1)));
+        hands[1].aim = aimed(3.0);
+        hold(&mut app, &hands, None);
+        let plane = LIBRARY_DISTANCE * BELOW_DEG.to_radians().cos();
+        let up = app.offsets.raised[0];
+        let want = crate::controls::rise(plane, -7.0, 3.0);
+        assert!((up - want).abs() < 1e-3, "{up} {want}");
+        assert_eq!(app.offsets.main[1], 0.0, "upright");
+        // With the trigger, it tilts from there instead.
+        hands[1].trigger = 1.0;
+        hold(&mut app, &hands, None);
+        hands[1].aim = aimed(13.0);
+        hold(&mut app, &hands, None);
+        assert!(
+            (app.offsets.main[1] - 10.0).abs() < 1e-2,
+            "{:?}",
+            app.offsets.main
+        );
+        assert_eq!(app.offsets.raised[0], up, "as high");
+        // Let go, it stays.
+        hands[1].squeeze = 0.0;
+        hold(&mut app, &hands, None);
+        assert!(app.panel_drag.is_none());
+        assert_eq!(app.settings.panel_offsets, app.offsets);
     }
 
     #[test]
