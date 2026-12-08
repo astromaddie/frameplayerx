@@ -474,6 +474,9 @@ pub enum Action {
     PlayUpNext,
     /// Hides Skip intro, Skip credits or Up next until its part is over.
     HideSkip,
+    /// Opens the video playing again from where it is, to try the hardware
+    /// decoder once more after it failed to start.
+    RetryHardwareDecoder,
     Quit,
     /// Quit and start again, to run an installed update.
     Restart,

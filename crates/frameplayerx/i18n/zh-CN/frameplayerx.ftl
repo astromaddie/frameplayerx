@@ -1005,6 +1005,8 @@ decoder-stream-interlaced = 隔行扫描 { $stream }
 decoder-notice-none = { $stream } 没有硬件解码，所以会卡顿。8 位 4:2:0 H.265 可以流畅播放
 decoder-notice-off = { $stream } 用软件解码会卡顿：请在设置中开启硬件解码
 decoder-notice-busy = 硬件解码器忙：{ $stream } 用软件解码会卡顿
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = 硬件解码器没有启动，尽管没有其他程序在使用它，所以 { $stream } 用软件解码会卡顿。选择即可再次尝试硬件解码器
 decoder-notice-held = 硬件解码器被 { $holders } 占用，所以 { $stream } 用软件解码会卡顿。如果一直如此，请重启头显并重新打开视频
 decoder-notice-recording = Steam 的录制或直播让硬件解码器空间不足，所以 { $stream } 用软件解码会卡顿。请在 Steam 设置 › 游戏录制 中选择“关闭录制”，然后重新打开视频
 decoder-notice-too-big = 即使没有打开其他内容，此 { $stream }（{ $size }）对硬件解码器来说也太大，所以用软件解码会卡顿
@@ -1014,6 +1016,9 @@ decoder-pill-off = 硬件解码已关闭
 decoder-pill-busy = 解码器忙
 decoder-pill-too-big = 对硬件来说太大
 decoder-pill-refused = 解码器拒绝
+decoder-pill-failed = 解码器未启动
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = 已恢复硬件解码
 notice-pill-transcoding = 转码中
 notice-pill-not-saved = 未保存
 notice-pill-damaged = 损坏的视频

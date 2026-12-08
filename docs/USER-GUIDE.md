@@ -1193,6 +1193,13 @@ and open the video again.
 frameplayerx.log says why. A video whose pictures the hardware decoder
 reads as broken, picture after picture, plays in software instead.
 
+"Decoder didn't start" means the hardware decoder failed to start the video
+though nothing else was using it, as can happen for a while after its
+firmware crashes (videos playing in Steam's store have crashed it).
+FramePlayerX tries it once more two seconds later before playing in
+software; select the warning pill to open the video again from where it is
+and try again.
+
 10-bit video takes more memory in hardware than 8-bit. Before SteamOS
 0.5.10, the decoder kept the pictures it predicted from in the buffers it
 shared with the GPU, as many as the video said it needed, so an 8K 10-bit

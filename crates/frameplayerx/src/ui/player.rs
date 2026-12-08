@@ -257,6 +257,7 @@ pub(crate) fn control_bar(
                 ui,
                 pb,
                 v.state,
+                v.actions,
                 v.settings.hardware_decoding,
                 &v.settings.subtitle_language,
             );
@@ -319,6 +320,7 @@ fn title_row(
     ui: &mut egui::Ui,
     pb: &crate::playback::Playback,
     state: &mut super::UiState,
+    actions: &mut Vec<Action>,
     hardware_decoding: bool,
     language: &str,
 ) {
@@ -346,10 +348,16 @@ fn title_row(
             let notice = pb.notice.clone().or_else(|| pb.damage_notice());
             match (pb.player.error(), notice) {
                 (Some(e), _) => {
-                    warning_pill(ui, tr!("player-error-pill"), theme::ERROR).tip(&e);
+                    warning_pill(ui, tr!("player-error-pill"), theme::ERROR, false).tip(&e);
                 }
                 (None, Some(n)) => {
-                    warning_pill(ui, &n.label, theme::WARN).tip(&n.detail);
+                    if warning_pill(ui, &n.label, theme::WARN, n.retry)
+                        .tip(&n.detail)
+                        .clicked()
+                        && n.retry
+                    {
+                        actions.push(Action::RetryHardwareDecoder);
+                    }
                 }
                 (None, None) => {}
             }
@@ -538,8 +546,14 @@ fn show_toast(ctx: &egui::Context, state: &super::UiState) {
     }
 }
 
-/// A warning on the title row: a symbol and a few words, the rest in its tip.
-fn warning_pill(ui: &mut egui::Ui, label: &str, color: Color32) -> egui::Response {
+/// A warning on the title row: a symbol and a few words, the rest in its tip;
+/// `selectable` when selecting it acts on the warning.
+fn warning_pill(
+    ui: &mut egui::Ui,
+    label: &str,
+    color: Color32,
+    selectable: bool,
+) -> egui::Response {
     let painter = ui.painter();
     let icon = painter.layout_no_wrap(icons::WARNING.to_string(), theme::icon(16.0), color);
     let text = painter.layout_no_wrap(
@@ -551,15 +565,27 @@ fn warning_pill(ui: &mut egui::Ui, label: &str, color: Color32) -> egui::Respons
     let width = icon.size().x + GAP + text.size().x;
     let (rect, resp) = ui.allocate_exact_size(
         Vec2::new(width, text.size().y) + Vec2::new(20.0, 10.0),
-        Sense::hover(),
+        if selectable {
+            Sense::click()
+        } else {
+            Sense::hover()
+        },
     );
-    pill_face(ui, &resp, false);
+    let lit = pill_face(ui, &resp, false);
+    // A selectable one brightens under the pointer, as buttons do.
+    let shown = if selectable {
+        color.lerp_to_gamma(Color32::WHITE, lit * 0.35)
+    } else {
+        color
+    };
     let left = rect.center().x - width / 2.0;
     let top = |height: f32| rect.center().y - height / 2.0;
     let text_at = egui::pos2(left + icon.size().x + GAP, top(text.size().y));
     let icon_at = egui::pos2(left, top(icon.size().y));
-    ui.painter().galley(icon_at, icon, color);
-    ui.painter().galley(text_at, text, color);
+    ui.painter()
+        .galley_with_override_text_color(icon_at, icon, shown);
+    ui.painter()
+        .galley_with_override_text_color(text_at, text, shown);
     resp
 }
 
