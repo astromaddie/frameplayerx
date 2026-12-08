@@ -728,6 +728,10 @@ mod tests {
             !app.floating_keyboard_wanted(),
             "a connected keyboard hides the floating one"
         );
+        // Show keyboard, in its place, brings it up anyway.
+        app.ui.keyboard_anyway = true;
+        assert!(app.floating_keyboard_wanted());
+        app.ui.keyboard_anyway = false;
         assert!(!app.settings.follow);
 
         // Pressing `F` (normally Screen follows you) types "f" instead of

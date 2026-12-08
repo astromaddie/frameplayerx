@@ -1540,7 +1540,8 @@ once; nudging the mouse brings the mouse dot back.
 Text fields bring up a keyboard below the panel you type in; **#+=**
 switches it to symbols (`! # $ % ( ) [ ] { }` and the rest) and **abc**
 back. While a Bluetooth or USB keyboard is connected, the floating keyboard
-stays hidden and typing goes straight into the field, without setting off
+stays hidden behind a **Show keyboard** button, which brings it up for that
+field, and typing goes straight into the field, without setting off
 single-key playback shortcuts. It types in the layout chosen in Desktop
 Mode, dead keys included (´ then e types é), and `Esc` leaves the field.
 You can also type on your phone through the [web remote](#remote-control).
