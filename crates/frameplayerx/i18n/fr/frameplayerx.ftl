@@ -1071,6 +1071,8 @@ decoder-stream-interlaced = { $stream } entrelacé
 decoder-notice-none = Pas de décodage matériel pour { $stream }, donc ça saccade. Le H.265 8 bits 4:2:0 est fluide
 decoder-notice-off = { $stream } saccade en logiciel : activez le décodage matériel dans les Paramètres
 decoder-notice-busy = Décodeur matériel occupé : { $stream } saccade en logiciel
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = Le décodeur matériel n’a pas démarré, alors que rien d’autre ne l’utilisait, donc { $stream } saccade en logiciel. Sélectionnez pour réessayer le décodeur matériel
 decoder-notice-held = Le décodeur matériel est pris par { $holders }, donc { $stream } saccade en logiciel. Si cela persiste, redémarrez le casque et rouvrez la vidéo
 decoder-notice-recording = L’enregistrement ou la diffusion de Steam laisse trop peu de place au décodeur matériel, donc { $stream } saccade en logiciel. Choisissez « Enregistrement désactivé » dans Paramètres Steam › Enregistrement de jeu, puis rouvrez la vidéo
 decoder-notice-too-big = Ce { $stream } ({ $size }) est trop grand pour le décodeur matériel, même sans rien d’autre d’ouvert, donc ça saccade en logiciel
@@ -1080,6 +1082,9 @@ decoder-pill-off = Décodage matériel désactivé
 decoder-pill-busy = Décodeur occupé
 decoder-pill-too-big = Trop grand pour le matériel
 decoder-pill-refused = Refusé par le décodeur
+decoder-pill-failed = Décodeur non démarré
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = De nouveau en décodage matériel
 notice-pill-transcoding = Transcodage
 notice-pill-not-saved = Non enregistré
 notice-pill-damaged = Vidéo endommagée

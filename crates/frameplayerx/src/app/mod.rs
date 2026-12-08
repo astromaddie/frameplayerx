@@ -257,6 +257,9 @@ pub struct App {
     pub playback: Option<Playback>,
     open_seq: u64,
     reopen_tracks: bool,
+    /// `open_seq` of an open to try the hardware decoder again, which says
+    /// so once it plays in hardware.
+    hardware_retry_open: Option<u64>,
     subtitle_search: subtitle_search::Service,
     /// When the video being opened was asked for.
     open_started: Instant,
@@ -497,6 +500,7 @@ impl App {
             playback: None,
             open_seq: 0,
             reopen_tracks: false,
+            hardware_retry_open: None,
             subtitle_search,
             open_started: Instant::now(),
             open_hidden: false,

@@ -2019,6 +2019,9 @@ pub(crate) fn software_reason(
 pub struct Notice {
     pub label: String,
     pub detail: String,
+    /// Selecting the pill opens the video again, to try the hardware
+    /// decoder once more.
+    pub retry: bool,
 }
 
 impl Notice {
@@ -2026,6 +2029,7 @@ impl Notice {
         Notice {
             label: label.into(),
             detail: detail.into(),
+            retry: false,
         }
     }
 }
@@ -2074,6 +2078,17 @@ pub(crate) fn slow_decode_notice(
             tr!("decoder-pill-busy"),
             tr!("decoder-notice-recording", stream = desc),
         );
+    }
+    // Not busy: it refused to start with nothing else on it, and may start
+    // when tried again.
+    if holders.nobody_else {
+        return Notice {
+            retry: true,
+            ..Notice::new(
+                tr!("decoder-pill-failed"),
+                tr!("decoder-notice-failed", stream = desc),
+            )
+        };
     }
     // Out of decoder memory or sessions: other apps hold the hardware decoder.
     let busy = hardware_error.is_none_or(|e| {
@@ -3219,7 +3234,7 @@ mod tests {
         // Named when they are known, by the names people know.
         let held = fp_media::SessionHolders {
             programs: vec!["steam".into(), "steamwebhelper".into(), "mpv".into()],
-            recording_blocks: false,
+            ..Default::default()
         };
         let n = slow_decode_notice(&stream("hevc", 8), true, Some(busy), &held).detail;
         assert!(
@@ -3232,6 +3247,7 @@ mod tests {
         let recording = fp_media::SessionHolders {
             programs: vec!["steam".into()],
             recording_blocks: true,
+            ..Default::default()
         };
         let n = slow_decode_notice(&stream("hevc", 8), true, Some(busy), &recording).detail;
         assert!(n.contains("Choose Recording Off"), "{n}");
@@ -3239,6 +3255,25 @@ mod tests {
             slow_decode_notice(&stream("hevc", 8), true, Some(busy), &recording).label,
             "Decoder busy"
         );
+        // Failed to start with nothing else on the decoder (its firmware
+        // refused the session, out of memory as the driver put it): not
+        // busy, and selecting the pill tries again.
+        let refused_start =
+            "unsupported: V4L2 STREAMON capture: Cannot allocate memory (os error 12)";
+        let alone = fp_media::SessionHolders {
+            nobody_else: true,
+            ..Default::default()
+        };
+        let n = slow_decode_notice(&stream("hevc", 8), true, Some(refused_start), &alone);
+        assert_eq!(n.label, "Decoder didn't start");
+        assert!(n.retry);
+        assert!(
+            n.detail.contains("failed to start") && !n.detail.contains("busy"),
+            "{}",
+            n.detail
+        );
+        // Busy notices aren't selectable.
+        assert!(!slow_decode_notice(&stream("hevc", 8), true, Some(busy), &held).retry);
         // Too big says so, whoever else is open.
         let too_big = "too big for the hardware decoder: 8192x8192, even with nothing else open";
         let mut square = stream("hevc", 8);

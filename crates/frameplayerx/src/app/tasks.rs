@@ -818,12 +818,16 @@ impl App {
             return;
         }
         self.ui.opening = None;
+        let retried = self.hardware_retry_open.take() == Some(seq);
         match r {
             // Its source was locked while it opened.
             Ok(o) if self.locked_source_of(&o.playback.request).is_some() => {
                 o.playback.close(&self.services.library);
             }
             Ok(o) => {
+                if retried && o.playback.player.stats().hardware {
+                    self.ui.toast(tr!("toast-decoder-started"));
+                }
                 if let Some(old) = self.playback.take() {
                     old.close(&self.services.library);
                 }
@@ -1061,6 +1065,17 @@ impl App {
         self.open_request(req);
     }
 
+    /// Opens the video playing again from where it is, to try the hardware
+    /// decoder once more after it failed to start; says so if it now plays
+    /// in hardware.
+    pub(super) fn retry_hardware_decoder(&mut self) {
+        let before = self.open_seq;
+        self.reopen();
+        if self.open_seq != before {
+            self.hardware_retry_open = Some(self.open_seq);
+        }
+    }
+
     /// Opens the video playing again from where it is, as `quality`.
     pub(super) fn play_quality(&mut self, quality: playback::Quality) {
         let Some(p) = &self.playback else {
@@ -1165,6 +1180,7 @@ impl App {
         }
         self.close_subtitle_search();
         self.reopen_tracks = false;
+        self.hardware_retry_open = None;
         // A second Next while the first video still opens keeps the controls
         // hidden too.
         self.open_hidden = !self.ui_visible

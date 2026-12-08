@@ -1068,6 +1068,8 @@ decoder-stream-interlaced = { $stream } (interlaced)
 decoder-notice-none = Keine Hardware-Dekodierung für { $stream }, daher ruckelt es. 8-Bit-4:2:0-H.265 läuft flüssig
 decoder-notice-off = { $stream } ruckelt in Software: Schalten Sie die Hardware-Dekodierung in den Einstellungen ein
 decoder-notice-busy = Hardware-Decoder belegt: { $stream } ruckelt in Software
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = Der Hardware-Decoder ist nicht gestartet, obwohl ihn nichts anderes benutzt hat, daher ruckelt { $stream } in Software. Auswählen, um den Hardware-Decoder erneut zu versuchen
 decoder-notice-held = Der Hardware-Decoder ist von { $holders } belegt, daher ruckelt { $stream } in Software. Bleibt es so, starten Sie das Headset neu und öffnen Sie das Video erneut
 decoder-notice-recording = Die Aufnahme oder das Streaming von Steam lässt dem Hardware-Decoder zu wenig Platz, daher ruckelt { $stream } in Software. Wählen Sie in den Steam-Einstellungen › Spielaufnahme „Aufnahme aus“ und öffnen Sie das Video erneut
 decoder-notice-too-big = Dieses { $stream } ({ $size }) ist selbst ohne andere geöffnete Programme zu groß für den Hardware-Decoder, daher ruckelt es in Software
@@ -1077,6 +1079,9 @@ decoder-pill-off = Hardware-Dekodierung aus
 decoder-pill-busy = Decoder belegt
 decoder-pill-too-big = Zu groß für Hardware
 decoder-pill-refused = Vom Decoder abgelehnt
+decoder-pill-failed = Decoder nicht gestartet
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = Wieder mit Hardware-Dekodierung
 notice-pill-transcoding = Transkodierung
 notice-pill-not-saved = Nicht gespeichert
 notice-pill-damaged = Beschädigtes Video

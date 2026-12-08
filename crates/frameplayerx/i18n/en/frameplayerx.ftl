@@ -1470,6 +1470,8 @@ decoder-stream-interlaced = interlaced { $stream }
 decoder-notice-none = No hardware decoding for { $stream }, so it stutters. 8-bit 4:2:0 H.265 plays smoothly
 decoder-notice-off = { $stream } in software stutters: turn on hardware decoding in Settings
 decoder-notice-busy = Hardware decoder busy: { $stream } in software stutters
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = The hardware decoder failed to start, though nothing else was using it, so { $stream } stutters in software. Select to try the hardware decoder again
 # $holders is a list of programs, like Steam, Steam's browser.
 decoder-notice-held = Hardware decoder held by { $holders }, so { $stream } stutters in software. If it stays that way, restart the headset and open the video again
 decoder-notice-recording = Steam's recording or streaming leaves the hardware decoder too little room, so { $stream } stutters in software. Choose Recording Off in Steam Settings › Game Recording, then open the video again
@@ -1481,6 +1483,9 @@ decoder-pill-off = Hardware decoding off
 decoder-pill-busy = Decoder busy
 decoder-pill-too-big = Too big for hardware
 decoder-pill-refused = Decoder refused it
+decoder-pill-failed = Decoder didn't start
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = Playing in hardware again
 notice-pill-transcoding = Transcoding
 notice-pill-not-saved = Not saved
 notice-pill-damaged = Damaged video

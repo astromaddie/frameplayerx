@@ -1005,6 +1005,8 @@ decoder-stream-interlaced = インターレースの { $stream }
 decoder-notice-none = { $stream } のハードウェアデコードがないため、カクつきます。8 ビット 4:2:0 の H.265 はなめらかに再生できます
 decoder-notice-off = { $stream } はソフトウェアではカクつきます：設定でハードウェアデコードをオンにしてください
 decoder-notice-busy = ハードウェアデコーダーが使用中です：{ $stream } はソフトウェアではカクつきます
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = ほかに何も使っていないのにハードウェアデコーダーが起動しなかったため、{ $stream } はソフトウェアでカクつきます。選ぶとハードウェアデコーダーをもう一度試します
 decoder-notice-held = ハードウェアデコーダーを { $holders } が使用中のため、{ $stream } はソフトウェアでカクつきます。直らない場合はヘッドセットを再起動して映像を開き直してください
 decoder-notice-recording = Steam の録画や配信でハードウェアデコーダーの余裕が足りないため、{ $stream } はソフトウェアでカクつきます。Steam の設定 › ゲーム録画 で「録画オフ」を選び、映像を開き直してください
 decoder-notice-too-big = この { $stream }（{ $size }）は、ほかに何も開いていなくてもハードウェアデコーダーには大きすぎるため、ソフトウェアでカクつきます
@@ -1014,6 +1016,9 @@ decoder-pill-off = ハードウェアデコードはオフ
 decoder-pill-busy = デコーダー使用中
 decoder-pill-too-big = ハードウェアには大きすぎ
 decoder-pill-refused = デコーダーが拒否
+decoder-pill-failed = デコーダーが起動せず
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = ハードウェアデコードに戻りました
 notice-pill-transcoding = トランスコード中
 notice-pill-not-saved = 未保存
 notice-pill-damaged = 破損した映像

@@ -369,6 +369,7 @@ impl App {
                     p.skips.hide();
                 }
             }
+            Action::RetryHardwareDecoder => self.retry_hardware_decoder(),
         }
     }
 

@@ -1087,6 +1087,8 @@ decoder-stream-interlaced = { $stream } entrelazado
 decoder-notice-none = No hay decodificación por hardware para { $stream }, así que va a tirones. H.265 de 8 bits 4:2:0 va fluido
 decoder-notice-off = { $stream } va a tirones por software: activa la decodificación por hardware en Ajustes
 decoder-notice-busy = Decodificador por hardware ocupado: { $stream } va a tirones por software
+# The hardware decoder failed to start though nothing else was using it. Selecting the pill opens the video again.
+decoder-notice-failed = El decodificador por hardware no se ha iniciado, aunque nada más lo estaba usando, así que { $stream } va a tirones por software. Selecciona para volver a probar el decodificador por hardware
 decoder-notice-held = El decodificador por hardware lo tiene { $holders }, así que { $stream } va a tirones por software. Si sigue así, reinicia el visor y vuelve a abrir el vídeo
 decoder-notice-recording = La grabación o la retransmisión de Steam deja muy poco espacio al decodificador por hardware, así que { $stream } va a tirones por software. Elige «Grabación desactivada» en Ajustes de Steam › Grabación de partidas y vuelve a abrir el vídeo
 decoder-notice-too-big = Este { $stream } ({ $size }) es demasiado grande para el decodificador por hardware, aunque no haya nada más abierto, así que va a tirones por software
@@ -1096,6 +1098,9 @@ decoder-pill-off = Decodificación por hardware desactivada
 decoder-pill-busy = Decodificador ocupado
 decoder-pill-too-big = Demasiado grande para el hardware
 decoder-pill-refused = Rechazado por el decodificador
+decoder-pill-failed = El decodificador no arrancó
+# A toast once the video, opened again from that pill, plays in hardware.
+toast-decoder-started = De nuevo con decodificación por hardware
 notice-pill-transcoding = Transcodificando
 notice-pill-not-saved = No guardado
 notice-pill-damaged = Vídeo dañado

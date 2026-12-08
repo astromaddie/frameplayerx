@@ -550,19 +550,32 @@ impl Sim {
                 self.run_frames(3)?;
             }
             // The notice for software decoding falling behind, as a 10-bit
-            // VP9 video gets it.
+            // VP9 video gets it, or with `slow-decode failed` as an HEVC one
+            // gets it when the hardware decoder didn't start.
             Some("slow-decode") => {
+                let failed = parts.get(1) == Some(&"failed");
                 if let Some(p) = &mut self.app.playback {
                     let v = p.player.info().video_stream().cloned();
                     if let Some(mut v) = v {
-                        v.codec = "vp9".into();
-                        v.bit_depth = 10;
-                        v.pixel_format = "yuv420p10le".into();
+                        if failed {
+                            v.codec = "hevc".into();
+                            v.bit_depth = 8;
+                            v.pixel_format = "yuv420p".into();
+                        } else {
+                            v.codec = "vp9".into();
+                            v.bit_depth = 10;
+                            v.pixel_format = "yuv420p10le".into();
+                        }
                         p.notice = Some(crate::playback::slow_decode_notice(
                             &v,
                             true,
-                            None,
-                            &Default::default(),
+                            failed.then_some(
+                                "unsupported: V4L2 STREAMON capture: Cannot allocate memory",
+                            ),
+                            &fp_media::SessionHolders {
+                                nobody_else: failed,
+                                ..Default::default()
+                            },
                         ));
                     }
                 }
