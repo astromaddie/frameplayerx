@@ -1186,7 +1186,8 @@ const OVER_SLIDER: &str = "over-slider";
 /// How far (in points, along its direction) a press goes to start scrolling a
 /// list; from there on it is no longer a click. About a degree and a half:
 /// clicks wander far less up and down than sideways, and only 1 of 35 clicks
-/// recorded on the headset went further.
+/// recorded on the headset went further. This and [`FLICK`] are for a panel
+/// at its usual distance (see [`crate::world::distance_factor`]).
 const LIST_REACH: f32 = 25.0;
 
 /// A let-go slower than this (points a second) is the trigger's tip, not a
@@ -1238,6 +1239,7 @@ fn drag_list(ui: &Ui, key: egui::Id, axis: usize) {
     let Some(mut state) = egui::scroll_area::State::load(ctx, g.id) else {
         return;
     };
+    let far = crate::world::distance_factor(ctx);
     let (pressed, down, origin, pos, delta, velocity, dt) = ctx.input(|i| {
         (
             i.pointer.any_pressed(),
@@ -1282,7 +1284,7 @@ fn drag_list(ui: &Ui, key: egui::Id, axis: usize) {
             // Past both reaches at once, the press goes the way it went
             // further, if a list lies that way.
             let other_way = press.armed[1 - axis] && across > along;
-            if along > LIST_REACH && !other_way {
+            if along > LIST_REACH * far && !other_way {
                 g.scrolling = true;
                 press.holder = Some(key);
                 ctx.data_mut(|d| {
@@ -1297,7 +1299,7 @@ fn drag_list(ui: &Ui, key: egui::Id, axis: usize) {
     } else {
         // Let go off its panel, the pointer's speed means nothing.
         let on_panel = pos.is_some_and(|p| ctx.screen_rect().contains(p));
-        if g.scrolling && on_panel && velocity.abs() > FLICK {
+        if g.scrolling && on_panel && velocity.abs() > FLICK * far {
             g.velocity = velocity;
         }
         g.scrolling = false;

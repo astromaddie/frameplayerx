@@ -16,6 +16,8 @@ pub enum BackgroundEnvironment {
     Colour,
     Classic,
     Luxe,
+    /// A night sky with northern lights over a dark floor.
+    Aurora,
 }
 
 /// Everything the viewer can adjust about how a video is shown. Defaults are
@@ -68,6 +70,8 @@ pub struct ViewSettings {
     pub screen_distance: f32,
     pub screen_width: f32,
     pub screen_curvature: f32,
+    /// How far a flat screen is raised (lowered when negative), metres.
+    pub screen_height: f32,
     /// The colour around a flat screen and the menus while the room doesn't
     /// show, sRGB 0..1.
     pub background: [f32; 3],
@@ -135,6 +139,7 @@ impl Default for ViewSettings {
             screen_distance: 4.0,
             screen_width: 6.0,
             screen_curvature: 0.0,
+            screen_height: 0.0,
             background: BACKGROUND,
             environment: BackgroundEnvironment::UseGlobal,
             cinema_row: None,
@@ -208,6 +213,7 @@ impl ViewSettings {
             screen_distance: l(self.screen_distance, other.screen_distance),
             screen_width: l(self.screen_width, other.screen_width),
             screen_curvature: l(self.screen_curvature, other.screen_curvature),
+            screen_height: l(self.screen_height, other.screen_height),
             background: [0, 1, 2].map(|i| l(self.background[i], other.background[i])),
             environment: if t < 0.5 {
                 self.environment

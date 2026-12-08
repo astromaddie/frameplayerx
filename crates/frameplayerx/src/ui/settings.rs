@@ -5,7 +5,7 @@
 use super::theme::{self, Weight};
 use super::widgets::{self, Kind, ListArea, Tip};
 use super::{Action, SettingsTab, View, icons};
-use crate::settings::HapticDeviceConfig;
+use crate::settings::{HapticDeviceConfig, SCREEN_HEIGHT_MAX};
 use egui::{Align2, Color32, RichText, Sense, Vec2};
 
 fn tabs() -> [(SettingsTab, &'static str, &'static str); 12] {
@@ -214,9 +214,18 @@ fn controller(ui: &mut egui::Ui, v: &mut View) {
     widgets::rows(ui, |r| {
         for (k, d) in [
             (tr!("settings-trigger"), tr!("settings-trigger-desc")),
+            (tr!("settings-grip-panel"), tr!("settings-grip-panel-desc")),
+            (
+                tr!("settings-grip-corner"),
+                tr!("settings-grip-corner-desc"),
+            ),
             (
                 tr!("settings-grip-trigger"),
                 tr!("settings-grip-trigger-desc"),
+            ),
+            (
+                tr!("settings-holding-stick"),
+                tr!("settings-holding-stick-desc"),
             ),
             (tr!("settings-both-grips"), tr!("settings-both-grips-desc")),
             (
@@ -656,10 +665,19 @@ fn video_position(ui: &mut egui::Ui, v: &mut View) {
             tr!("settings-screen-width"),
             Some(tr!("settings-screen-width-desc")),
             &mut d.screen_width,
-            0.5..=30.0,
+            crate::settings::SCREEN_WIDTH,
             6.0,
             " m",
             1,
+        );
+        r.slider(
+            tr!("settings-screen-height"),
+            Some(tr!("adjust-screen-height-desc")),
+            &mut d.screen_height,
+            -SCREEN_HEIGHT_MAX..=SCREEN_HEIGHT_MAX,
+            0.0,
+            " m",
+            2,
         );
         r.slider(
             tr!("settings-screen-curvature"),
@@ -708,13 +726,12 @@ fn video_position(ui: &mut egui::Ui, v: &mut View) {
     });
     heading(ui, tr!("settings-background"));
     super::player::global_background(ui, v.settings);
-    // Whatever the background here: a video can pick a cinema of its own.
-    if fp_render::CinemaRoom::any_available() {
-        heading(ui, tr!("settings-cinema"));
-        note(ui, tr!("settings-cinema-desc"));
-        ui.add_space(6.0);
-        super::player::house_lights(ui, &mut v.settings.house_lights);
-    }
+    // Whatever the background here: a video can pick the aurora or a cinema
+    // of its own.
+    heading(ui, tr!("settings-dimming"));
+    note(ui, tr!("settings-dimming-desc"));
+    ui.add_space(6.0);
+    super::player::house_lights(ui, &mut v.settings.house_lights);
 }
 
 /// How videos look until they are adjusted: the picture, and a 3D video's

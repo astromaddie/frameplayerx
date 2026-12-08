@@ -4,6 +4,7 @@ use super::theme::Weight;
 use super::widgets::{Kind, ListArea, Tip};
 use super::{Action, View, depth, fmt_time, icons, premium, theme, widgets};
 use crate::playback::{MAX_DELAY_MS, Quality, Timing, TrackKind};
+use crate::settings::SCREEN_HEIGHT_MAX;
 use crate::subtitles::Pick;
 use egui::{Align, Color32, Layout, RichText, Sense, Vec2};
 use fp_core::format::{Projection, StereoLayout, VideoFormat};
@@ -1508,8 +1509,13 @@ pub fn adjust_panel(ctx: &egui::Context, v: &mut View) {
                     0 => format_tab(ui, pb, v.settings, v.actions),
                     1 => {
                         let flat = pb.format.projection == Projection::Flat;
+                        let d = &v.settings.default_view;
+                        let s = &pb.settings;
                         let moved = v.settings.panel_offsets != Default::default()
-                            || (flat && (pb.settings.yaw, pb.settings.pitch) != (0.0, 0.0));
+                            || (flat
+                                && ((s.yaw, s.pitch) != (0.0, 0.0)
+                                    || (s.screen_height, s.screen_distance)
+                                        != (d.screen_height, d.screen_distance)));
                         position_tab(ui, &mut pb.settings, flat, moved, in_cinema, v.actions);
                         let rooms = pb.rooms_offered(v.settings, v.passthrough_available);
                         ui.add_space(6.0);
@@ -1883,26 +1889,45 @@ fn position_tab(
                 2,
             );
         }
-        r.slider(
-            tr!("settings-height"),
-            Some(tr!("adjust-height-desc")),
-            &mut s.height,
-            -1.0..=1.0,
-            d.height,
-            " m",
-            2,
-        );
-        r.slider(
-            tr!("adjust-forward"),
-            Some(tr!("adjust-forward-desc")),
-            &mut s.forward,
-            -1.0..=1.0,
-            d.forward,
-            " m",
-            2,
-        );
+        // A flat screen of its own is raised instead, and its distance is
+        // how near it is; in a cinema, the row places you.
+        if !flat {
+            r.slider(
+                tr!("settings-height"),
+                Some(tr!("adjust-height-desc")),
+                &mut s.height,
+                -1.0..=1.0,
+                d.height,
+                " m",
+                2,
+            );
+            r.slider(
+                tr!("adjust-forward"),
+                Some(tr!("adjust-forward-desc")),
+                &mut s.forward,
+                -1.0..=1.0,
+                d.forward,
+                " m",
+                2,
+            );
+        } else if !in_cinema {
+            r.slider(
+                tr!("settings-height"),
+                Some(tr!("adjust-screen-height-desc")),
+                &mut s.screen_height,
+                -SCREEN_HEIGHT_MAX..=SCREEN_HEIGHT_MAX,
+                d.screen_height,
+                " m",
+                2,
+            );
+        }
     });
-    ui.label(RichText::new(tr!("adjust-position-hint")).color(theme::TEXT_3));
+    let hint = if flat && !in_cinema {
+        tr!("adjust-position-hint-flat")
+    } else {
+        tr!("adjust-position-hint")
+    };
+    ui.label(RichText::new(hint).color(theme::TEXT_3));
     if flat && !in_cinema {
         ui.add_space(6.0);
         widgets::section_label(ui, tr!("adjust-screen"));
@@ -1920,7 +1945,7 @@ fn position_tab(
                 tr!("adjust-width"),
                 Some(tr!("settings-screen-width-desc")),
                 &mut s.screen_width,
-                0.5..=30.0,
+                crate::settings::SCREEN_WIDTH,
                 d.screen_width,
                 " m",
                 1,
@@ -2288,6 +2313,7 @@ fn environment_picker(
     use BackgroundEnvironment::*;
     let choices = [
         (UseGlobal, tr!("background-use-global"), per_video),
+        (Aurora, tr!("background-aurora"), true),
         (Colour, tr!("background-colour"), true),
         (
             Classic,
@@ -2312,15 +2338,24 @@ fn environment_picker(
     picked
 }
 
-/// The background videos start with: a colour, or a cinema room when this
-/// build has one.
+/// The background videos start with: the aurora, a colour, or a cinema room
+/// when this build has one.
 pub(super) fn global_background(ui: &mut egui::Ui, settings: &mut crate::settings::Settings) {
-    if CinemaRoom::any_available()
-        && let Some(environment) = environment_picker(ui, settings.environment(), false)
-    {
+    if let Some(environment) = environment_picker(ui, settings.environment(), false) {
         settings.set_environment(environment);
     }
-    if let Some(room) = crate::playback::room_for(settings.environment()) {
+    if settings.environment() == BackgroundEnvironment::Aurora {
+        ui.label(RichText::new(tr!("background-aurora-desc")).color(theme::TEXT_3));
+        ui.add_space(6.0);
+        screen_glow(ui, &mut settings.screen_glow);
+        // A colour is still round the videos that aren't flat.
+        ui.add_space(6.0);
+        background_controls(
+            ui,
+            &mut settings.default_view.background,
+            tr!("settings-background-others-desc"),
+        );
+    } else if let Some(room) = crate::playback::room_for(settings.environment()) {
         ui.label(RichText::new(tr!("background-room-desc")).color(theme::TEXT_3));
         let seat = Seat {
             row: settings.cinema_row(),
@@ -2432,8 +2467,8 @@ fn glow_rows(
     });
 }
 
-/// How much of a cinema's light stays on while a video plays, and how long
-/// it takes to go down, for every video in one.
+/// How much of the aurora's or a cinema's light stays on while a video
+/// plays, and how long it takes to go down, for every video in either.
 pub(super) fn house_lights(ui: &mut egui::Ui, lights: &mut crate::settings::HouseLights) {
     use crate::settings::{DEFAULT_HOUSE_LIGHTS_DIM_SECS, HOUSE_LIGHTS_DIM_SECS};
     let mut percent = lights.playing * 100.0;
@@ -2525,6 +2560,9 @@ fn video_background(
         UseGlobal => settings.environment(),
         own => own,
     };
+    if environment == Aurora && rooms {
+        return;
+    }
     if let Some(room) = crate::playback::room_for(environment).filter(|_| rooms) {
         let seat = Seat {
             row: view.cinema_row.unwrap_or_else(|| settings.cinema_row()),
