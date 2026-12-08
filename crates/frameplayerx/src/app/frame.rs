@@ -109,9 +109,10 @@ impl App {
     }
 
     /// The floating keyboard shows under a text field being typed in, unless
-    /// a keyboard with letter keys is connected to type with.
+    /// a keyboard with letter keys is connected to type with and Show
+    /// keyboard, in its place, wasn't pressed.
     pub(super) fn floating_keyboard_wanted(&self) -> bool {
-        self.keyboard_target().is_some() && !self.ui.km_status.keyboard
+        self.keyboard_target().is_some() && (!self.ui.km_status.keyboard || self.ui.keyboard_anyway)
     }
 
     /// Squeezing a grip on the library panel, the control bar, the adjust
@@ -441,7 +442,11 @@ impl App {
         let eye = input.head.map(|h| h.0).unwrap_or(anchor.w_axis.truncate());
         self.update_visibility();
         let kb_target = self.keyboard_target();
-        self.panels[KEYBOARD].visible = self.floating_keyboard_wanted();
+        if kb_target.is_none() {
+            self.ui.keyboard_anyway = false;
+        }
+        // With a keyboard connected, Show keyboard stands in its place.
+        self.panels[KEYBOARD].visible = kb_target.is_some();
         self.place_panels(anchor, kb_target);
         self.panels[WAKE].visible = self.playback.is_some()
             && !self.ui_visible
@@ -453,7 +458,7 @@ impl App {
         }
         let mut buzz = Vec::new();
         let head_hit = self.route_input(&input, anchor, head, mouse_frame, &km_events, &mut buzz);
-        self.panels[KEYBOARD].visible = self.floating_keyboard_wanted();
+        self.panels[KEYBOARD].visible = self.keyboard_target().is_some();
         // Faint until the dot is on it.
         self.panels[WAKE].opacity = if head_hit.is_some_and(|(i, _)| i == WAKE) {
             1.0
@@ -1123,17 +1128,33 @@ impl App {
         if let Some(target) = kb_target {
             let mut events = Vec::new();
             let mut close = false;
+            // The whole keyboard, or with a keyboard connected Show keyboard
+            // alone, the only part rays stop on.
+            let full = self.floating_keyboard_wanted();
+            if full != self.panels[KEYBOARD].solid.is_none() {
+                self.panels[KEYBOARD].request_repaint();
+            }
+            let (mut show, mut solid) = (false, None);
             let shift = &mut self.ui.keyboard_shift;
             let symbols = &mut self.ui.keyboard_symbols;
             if self.panels[KEYBOARD].needs_paint() {
                 let r = self.panels[KEYBOARD].paint(renderer, input.time, |ctx| {
-                    let (e, c) = ui::keyboard::keyboard(ctx, shift, symbols);
-                    events = e;
-                    close = c;
+                    if full {
+                        let (e, c) = ui::keyboard::keyboard(ctx, shift, symbols);
+                        events = e;
+                        close = c;
+                    } else {
+                        (show, solid) = ui::keyboard::show_keyboard(ctx);
+                    }
                 });
                 if let Err(e) = r {
                     log::error!("painting the keyboard: {e}");
                 }
+                self.panels[KEYBOARD].solid = if full { None } else { solid };
+            }
+            if show {
+                self.ui.keyboard_anyway = true;
+                self.panels[KEYBOARD].request_repaint();
             }
             for e in events {
                 self.panels[target].push(e);

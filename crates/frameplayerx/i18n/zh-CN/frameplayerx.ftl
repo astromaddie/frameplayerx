@@ -1114,6 +1114,8 @@ remote-command-failed = 命令失败：{ $error }
 remote-not-sent = 未发送：{ $error }
 remote-position = { $position }/{ $duration }
 keyboard-space = 空格
+# A button under a text field, while a Bluetooth or USB keyboard is connected: brings up the on-screen keyboard.
+keyboard-show = 显示键盘
 
 source-kind-plex-desc = Plex Media Server
 plex-sign-in = 使用代码关联

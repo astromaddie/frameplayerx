@@ -1613,6 +1613,8 @@ remote-position = { $position } of { $duration }
 
 # Short: the space bar's label.
 keyboard-space = space
+# A button under a text field, while a Bluetooth or USB keyboard is connected: brings up the on-screen keyboard.
+keyboard-show = Show keyboard
 
 ## Plex source setup
 

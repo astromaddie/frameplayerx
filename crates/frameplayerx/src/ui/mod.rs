@@ -1098,6 +1098,10 @@ pub struct UiState {
     pub keyboard_shift: bool,
     /// The keyboard shows its symbols page.
     pub keyboard_symbols: bool,
+    /// Show keyboard was pressed while a keyboard with letter keys is
+    /// connected: the floating keyboard shows anyway, until no text field
+    /// is being typed in.
+    pub keyboard_anyway: bool,
     /// Facts for the About tab (runtime, GPU, decoder...).
     pub about: Vec<(String, String)>,
 }
@@ -1185,6 +1189,7 @@ impl Default for UiState {
             unmute_volume: None,
             keyboard_shift: false,
             keyboard_symbols: false,
+            keyboard_anyway: false,
             about: Vec::new(),
         }
     }
