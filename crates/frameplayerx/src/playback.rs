@@ -768,6 +768,17 @@ pub fn open(
     {
         log::warn!("saving the format of {location}: {e}");
     }
+    // Probing waits while a video plays, so one opened for the first time
+    // from a folder has no length until it closes: the file just opened has
+    // one. A transcode's is the server's guess, kept as it is.
+    if let Some(r) = &record
+        && r.duration.is_none()
+        && transcoding.is_none()
+        && info.duration > 0.0
+        && let Err(e) = library.note_duration(r.id, info.duration)
+    {
+        log::warn!("saving the length of {location}: {e}");
+    }
 
     let script_source = req
         .source_id
