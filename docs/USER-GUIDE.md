@@ -1411,7 +1411,9 @@ everything moves the same way: squeeze a grip on it and move your hand to
 move it round you and straight up or down, upright, with the spot you took
 under the pointer; pull the trigger as well to swing it round you instead,
 tilting to face you, and let the trigger go to move it straight again.
-What you move follows your hand smoothly, without its shake. A flat screen
+What you move follows your hand smoothly, without its shake. Only a
+controller's grip moves things: a hand followed by hand tracking curls its
+fingers to point, so its grip is left alone. A flat screen
 takes a grip anywhere off the panels while the controls show (the trigger
 on it is a click, which shows or hides the controls); with them hidden,
 grip and trigger swing it, as Yaw and Pitch do. Point near one of its

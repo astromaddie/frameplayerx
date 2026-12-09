@@ -404,6 +404,11 @@ impl App {
         }
         let reach = [0, 1].map(|i| self.pointer.reach(i));
         self.aim_steady.apply(&mut input.hands, reach, input.dt);
+        // A tracked hand's grip is how far its fingers curl, as they do to
+        // point: it doesn't grab.
+        for hand in input.hands.iter_mut().filter(|h| h.tracked) {
+            hand.squeeze = 0.0;
+        }
         let mut km_events = Vec::new();
         if let Some(reader) = &mut self.evdev {
             km_events = reader.poll(!input.unfocused);
