@@ -357,6 +357,14 @@ pub(crate) fn item_to_entry(v: &Value, base_url: &str) -> Option<Entry> {
             e.format = detect_from_name(&path)
                 .or_else(|| detect_from_name(&name))
                 .or_else(|| video_3d_format(v));
+            if let Some(user) = get(v, "UserData") {
+                let at = num(user, "PlaybackPositionTicks").map_or(0.0, ticks_to_seconds);
+                e.progress = Some(match e.duration.filter(|d| *d > 0.0) {
+                    Some(d) => (at / d).clamp(0.0, 1.0) as f32,
+                    None => 0.0,
+                });
+                e.played = boolean(user, "Played").unwrap_or(false);
+            }
             Some(e)
         }
         _ => None,
@@ -2203,6 +2211,28 @@ mod tests {
         assert_eq!(views[1].name, "TV Shows");
         assert_eq!(views[1].location, "mb:http://server:8096#view=v2");
         assert_eq!(views[1].kind, EntryKind::Directory);
+    }
+
+    #[test]
+    fn a_listed_video_says_how_far_it_was_watched() {
+        let v = json!({
+            "Items": [
+                {"Id": "a", "Name": "Half", "Type": "Movie", "RunTimeTicks": 72_000_000_000_i64,
+                 "UserData": {"PlaybackPositionTicks": 36_000_000_000_i64, "Played": false}},
+                {"Id": "b", "Name": "Seen", "Type": "Movie", "RunTimeTicks": 72_000_000_000_i64,
+                 "UserData": {"PlaybackPositionTicks": 0, "Played": true}},
+                {"Id": "c", "Name": "Unknown", "Type": "Movie"}
+            ]
+        });
+        let marks: Vec<_> = parse_items(&v, "http://server:8096")
+            .into_iter()
+            .map(|e| (e.progress, e.played))
+            .collect();
+        // One the server says nothing of is left to the watch history.
+        assert_eq!(
+            marks,
+            [(Some(0.5), false), (Some(0.0), true), (None, false)]
+        );
     }
 
     #[test]

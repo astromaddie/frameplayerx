@@ -207,7 +207,8 @@ drive, as folders.
 - **Add it:** nothing to add: **On this device** is the first source on
   Home.
 - **Browsing:** folders and files: search the folder you are in, order by
-  name, date or size, and **Queue all** (see
+  name, date or size, see on each video's picture how far it was watched
+  (a check once it was), and **Queue all** (see
   [Up next and playlists](#up-next-and-playlists)).
 - **Watch state:** on the headset.
 

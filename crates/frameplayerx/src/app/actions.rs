@@ -519,13 +519,33 @@ impl App {
         });
     }
 
+    /// Closes `p`, which saves how far it was watched, and shows that on
+    /// its row in the folder listed, which isn't listed again.
+    pub(super) fn close_video(&mut self, p: Playback) {
+        let location = p.request.location.clone();
+        p.close(&self.services.library);
+        let library = &self.services.library;
+        let Some(e) = self
+            .ui
+            .folder_mut()
+            .and_then(|b| b.entries.iter_mut().find(|e| e.location == location))
+        else {
+            return;
+        };
+        if let Ok(Some(r)) = library.get_by_location(&location) {
+            e.progress = r.progress().map(|p| p as f32);
+            e.played = r.play_count > 0;
+            self.panels[MAIN].request_repaint();
+        }
+    }
+
     /// Closes the video, and drops one still opening.
     pub(super) fn close_playback(&mut self) {
         self.cancel_folder_play_all();
         self.close_subtitle_search();
         self.reopen_tracks = false;
         if let Some(p) = self.playback.take() {
-            p.close(&self.services.library);
+            self.close_video(p);
         }
         if self.ui.opening.take().is_some() {
             self.open_seq += 1;
