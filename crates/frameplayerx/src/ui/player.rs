@@ -3058,7 +3058,7 @@ fn subtitle_style_moved(s: &ViewSettings, global: &ViewSettings) -> bool {
             global.subtitle_distance,
         )
         || s.subtitle_colour
-            .is_some_and(|c| Some(c) != global.subtitle_colour)
+            .is_some_and(|c| c != global.subtitle_colour.unwrap_or(SUBTITLE_COLOUR))
 }
 
 /// Rows of the picker's body that [`subtitle_style`] needs.
@@ -3134,10 +3134,13 @@ fn subtitle_style(ctx: &egui::Context, v: &mut View) {
             });
             style_column(&mut ui, column(1.0), "subtitle-colour", |ui| {
                 let follow = global.subtitle_colour.unwrap_or(SUBTITLE_COLOUR);
-                let mut c = s.subtitle_colour.unwrap_or(follow);
+                let shown = s.subtitle_colour.unwrap_or(follow);
+                let mut c = shown;
                 subtitle_colour_choice(ui, &mut c, follow, true);
-                // The same as Settings', it follows Settings again.
-                s.subtitle_colour = (c != follow).then_some(c);
+                // Picked the same as Settings', it follows Settings again.
+                if c != shown {
+                    s.subtitle_colour = (c != follow).then_some(c);
+                }
             });
         });
     if back {
