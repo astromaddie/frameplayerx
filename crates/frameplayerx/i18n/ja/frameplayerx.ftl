@@ -87,6 +87,7 @@ settings-fisheye-presets = 魚眼プリセット
 settings-fisheye-presets-desc = 魚眼レンズで選べる角度です。魚眼映像の魚眼レンズ設定から追加できます。ここで押すと削除します。
 settings-fisheye-start = 魚眼の初期角度
 settings-video-position-desc = 映像が始まる位置。プレーヤーで調整した映像は、その位置を保ちます。
+settings-placement-desc = フラット画面、操作バー、調整パネル、このパネル、パフォーマンス表示が始まる位置。
 settings-picture-desc = 調整するまでの映像の見え方。プレーヤーで調整した映像は、その設定を保ちます。
 adjust-preset-rename = 名前を変更
 adjust-preset-delete = 削除

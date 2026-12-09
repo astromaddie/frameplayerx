@@ -1430,10 +1430,11 @@ While you hold a panel, the thumbstick pushes it away or brings it closer
 too, keeping its size, so it looks smaller further away: the browse panel
 goes from 1 m to 3 m. To put
 them all back where they start, press **Put back** at the top of the
-adjust panel's Position tab: a flat screen (at its starting height and
+adjust panel's Position tab, or of Settings › Video position, which needs
+no video open: a flat screen (at its starting height and
 distance too), the control bar, the adjust panel and the browse panel
 return, each at its usual distance (a 180° or 360° picture keeps its turn;
-the panel's **Reset** puts the picture's own adjustments back).
+the adjust panel's **Reset** puts the picture's own adjustments back).
 
 Drags, turns, tilts, zoom and a flat screen's height and distance count as
 adjustments: keep them for that video with **Save for this video** on the

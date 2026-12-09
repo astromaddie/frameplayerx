@@ -2027,6 +2027,23 @@ mod tests {
     }
 
     #[test]
+    fn put_back_without_a_video_brings_the_browse_panel_back() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        app.offsets.main = [20.0, 5.0];
+        app.offsets.further[0] = 0.5;
+        app.offsets.raised[0] = 0.3;
+        app.settings.panel_offsets = app.offsets;
+        assert!(app.playback.is_none());
+        app.apply(Action::ResetPlacement);
+        assert_eq!(app.offsets, Default::default());
+        assert_eq!(app.settings.panel_offsets, Default::default());
+    }
+
+    #[test]
     fn the_library_stays_away_while_next_opens_with_the_controls_hidden() {
         let settings = Settings {
             check_updates: false,

@@ -87,6 +87,7 @@ settings-fisheye-presets = Predefinidos de ojo de pez
 settings-fisheye-presets-desc = Los ángulos que se ofrecen en Lente ojo de pez. Añade uno desde los ajustes de Lente ojo de pez de un vídeo de ojo de pez; pulsa uno aquí para quitarlo.
 settings-fisheye-start = Ojo de pez empieza en
 settings-video-position-desc = Dónde empiezan los vídeos. Un vídeo que ajustas en el reproductor conserva la suya.
+settings-placement-desc = Dónde empiezan una pantalla plana, la barra de control, el panel Ajustar, este panel y el indicador de rendimiento.
 settings-picture-desc = Cómo se ven los vídeos hasta que los ajustas. Un vídeo que ajustas en el reproductor conserva los suyos.
 adjust-preset-rename = Renombrar
 adjust-preset-delete = Eliminar

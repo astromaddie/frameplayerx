@@ -87,6 +87,7 @@ settings-fisheye-presets = Préréglages fisheye
 settings-fisheye-presets-desc = Les angles proposés sous Objectif fisheye. Ajoutez-en un depuis les réglages Objectif fisheye d’une vidéo fisheye ; appuyez sur l’un d’eux ici pour le retirer.
 settings-fisheye-start = Le fisheye commence à
 settings-video-position-desc = Où les vidéos démarrent. Une vidéo ajustée dans le lecteur garde la sienne.
+settings-placement-desc = Où démarrent un écran plat, la barre de commandes, le panneau Ajuster, ce panneau et l’affichage des performances.
 settings-picture-desc = L'aspect des vidéos tant que vous ne les ajustez pas. Une vidéo ajustée dans le lecteur garde les siens.
 adjust-preset-rename = Renommer
 adjust-preset-delete = Supprimer

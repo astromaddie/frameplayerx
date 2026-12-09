@@ -1535,13 +1535,7 @@ pub fn adjust_panel(ctx: &egui::Context, v: &mut View) {
                     0 => format_tab(ui, pb, v.settings, v.actions),
                     1 => {
                         let flat = pb.format.projection == Projection::Flat;
-                        let d = &v.settings.default_view;
-                        let s = &pb.settings;
-                        let moved = v.settings.panel_offsets != Default::default()
-                            || (flat
-                                && ((s.yaw, s.pitch) != (0.0, 0.0)
-                                    || (s.screen_height, s.screen_distance)
-                                        != (d.screen_height, d.screen_distance)));
+                        let moved = placement_moved(v.settings, Some(pb));
                         position_tab(ui, &mut pb.settings, flat, moved, in_cinema, v.actions);
                         let rooms = pb.rooms_offered(v.settings, v.passthrough_available);
                         ui.add_space(6.0);
@@ -1844,6 +1838,45 @@ fn format_tab(
     }
 }
 
+/// Whether Put back has anything to put back: a panel moved, or a playing
+/// flat screen turned or moved from where it starts.
+pub(super) fn placement_moved(
+    settings: &crate::settings::Settings,
+    pb: Option<&crate::playback::Playback>,
+) -> bool {
+    let d = &settings.default_view;
+    settings.panel_offsets != Default::default()
+        || pb.is_some_and(|pb| {
+            let s = &pb.settings;
+            pb.format.projection == Projection::Flat
+                && ((s.yaw, s.pitch) != (0.0, 0.0)
+                    || (s.screen_height, s.screen_distance) != (d.screen_height, d.screen_distance))
+        })
+}
+
+/// The row whose Put back sends a flat screen and the panels back where
+/// they start ([`Action::ResetPlacement`]).
+pub(super) fn placement_row(
+    r: &mut widgets::Rows,
+    desc: &str,
+    moved: bool,
+    actions: &mut Vec<Action>,
+) {
+    r.row(tr!("adjust-placement"), Some(desc), |ui| {
+        let button = ui.add_enabled_ui(moved, |ui| {
+            widgets::button(
+                ui,
+                Some(icons::ARROW_COUNTER_CLOCKWISE),
+                tr!("adjust-put-back"),
+                Kind::Secondary,
+            )
+        });
+        if button.inner.clicked() {
+            actions.push(Action::ResetPlacement);
+        }
+    });
+}
+
 /// Position tab: where the picture is, and for a flat screen its size (in
 /// a cinema, where you sit: `cinema` holds the distances that choose its
 /// front to back row).
@@ -1857,23 +1890,7 @@ fn position_tab(
 ) {
     let d = ViewSettings::default();
     widgets::rows(ui, |r| {
-        r.row(
-            tr!("adjust-placement"),
-            Some(tr!("adjust-placement-start-desc")),
-            |ui| {
-                let button = ui.add_enabled_ui(moved, |ui| {
-                    widgets::button(
-                        ui,
-                        Some(icons::ARROW_COUNTER_CLOCKWISE),
-                        tr!("adjust-put-back"),
-                        Kind::Secondary,
-                    )
-                });
-                if button.inner.clicked() {
-                    actions.push(Action::ResetPlacement);
-                }
-            },
-        );
+        placement_row(r, tr!("adjust-placement-start-desc"), moved, actions);
     });
     widgets::rows(ui, |r| {
         r.slider(

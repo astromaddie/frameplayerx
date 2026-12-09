@@ -648,8 +648,13 @@ fn playback(ui: &mut egui::Ui, v: &mut View) {
 
 /// Where videos start: the defaults for a video with no adjustments saved.
 fn video_position(ui: &mut egui::Ui, v: &mut View) {
-    let d = &mut v.settings.default_view;
     note(ui, tr!("settings-video-position-desc"));
+    // Here too, so the browse panel can be put back without a video open.
+    let moved = super::player::placement_moved(v.settings, v.playback.as_deref());
+    widgets::rows(ui, |r| {
+        super::player::placement_row(r, tr!("settings-placement-desc"), moved, v.actions);
+    });
+    let d = &mut v.settings.default_view;
     heading(ui, tr!("settings-flat-videos"));
     widgets::rows(ui, |r| {
         r.slider(

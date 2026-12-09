@@ -87,6 +87,7 @@ settings-fisheye-presets = 鱼眼预设
 settings-fisheye-presets-desc = 鱼眼镜头下提供的角度。可在鱼眼视频的鱼眼镜头设置中添加；在这里点按即可删除。
 settings-fisheye-start = 鱼眼起始角度
 settings-video-position-desc = 视频开始时的位置。在播放器中调整过的视频会保留自己的位置。
+settings-placement-desc = 平面屏幕、控制栏、调整面板、此面板和性能叠加层开始时的位置。
 settings-picture-desc = 视频在你调整前的样子。在播放器中调整过的视频会保留自己的设置。
 adjust-preset-rename = 重命名
 adjust-preset-delete = 删除

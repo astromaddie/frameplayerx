@@ -131,6 +131,8 @@ settings-fisheye-presets-desc = The angles offered under Fisheye lens. Add one f
 # Before the fisheye presets: the angle a video gets when Fisheye is picked for it.
 settings-fisheye-start = Fisheye starts at
 settings-video-position-desc = Where videos start. A video you adjust in the player keeps its own.
+# Settings › Video position, beside Put back: "this panel" is the browse panel it is on.
+settings-placement-desc = Where a flat screen, the control bar, the adjust panel, this panel and the performance overlay start.
 settings-picture-desc = How videos look until you adjust them. A video you adjust in the player keeps its own.
 adjust-preset-rename = Rename
 adjust-preset-delete = Delete
