@@ -1352,12 +1352,22 @@ impl App {
         let player = self.picture_anchor(anchor, false);
         let mut showing = false;
         let lit = self.aurora_lights;
-        self.aurora_lights = 1.0;
+        let dim_secs = self.settings.house_lights.dim_secs;
+        // With no video they hold while the next opens, as while one
+        // buffers, else come up as when one stops.
+        let between = if self.ui.opening.is_some() {
+            PlayerState::Buffering
+        } else {
+            PlayerState::Ended
+        };
+        self.aurora_lights = lights_at(lit, between, false, input.dt, dim_secs);
+        if let Some(a) = &mut video.aurora {
+            a.lights = self.aurora_lights;
+        }
         if let (Some(p), Some(mut s)) = (&self.playback, shown) {
             frame = p.player.current_frame();
             // The aurora's lights go down as a cinema's do while it plays.
             if let Some(a) = &mut video.aurora {
-                let dim_secs = self.settings.house_lights.dim_secs;
                 self.aurora_lights =
                     lights_at(lit, p.player.state(), frame.is_some(), input.dt, dim_secs);
                 a.lights = self.aurora_lights;
