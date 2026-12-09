@@ -1030,7 +1030,8 @@ impl Decoder {
     /// One that failed to start with no other program on the driver wasn't
     /// short of room: its firmware can refuse a session for a while after
     /// crashing (Steam's store trailers have done that), so it is started
-    /// once more, [`RESTART_WAIT`] after its session closed, first.
+    /// once more, [`RESTART_WAIT`] after its session closed, and then goes
+    /// to software.
     #[cfg(target_os = "linux")]
     fn fall_back(&mut self, why: &Error) -> Result<()> {
         let Some(mut native) = self.native.take() else {
@@ -1064,8 +1065,10 @@ impl Decoder {
             native.startup.take().unwrap_or_default().into();
         startup.append(&mut native.replay);
         // FFmpeg's V4L2 wrapper feeds the device the same way, so a stream
-        // the hardware flags as broken goes straight to software.
-        let hw = if native.dec.pictures_broken() {
+        // the hardware flags as broken goes straight to software, as does
+        // one it couldn't start with nothing else on it: firmware refusing
+        // a session refuses the wrapper's too, which has no fallback.
+        let hw = if native.dec.pictures_broken() || (start && others.is_empty()) {
             HwDecode::Off
         } else {
             native.hw
@@ -1167,22 +1170,29 @@ impl Decoder {
             self.left_out += 1;
             return Ok(true);
         }
-        // A native decoder started again takes the startup packets first.
-        #[cfg(target_os = "linux")]
-        match self.send_native_replay() {
-            Ok(true) => {}
-            Ok(false) => return Ok(false),
-            Err(e) if e.is_annexb_refused() => return Err(e),
-            Err(e) => self.fall_back(&e)?,
-        }
         if let Some(r) = self.rpus.as_mut()
             && !pkt.is_null()
         {
             // SAFETY: a packet of the caller's.
             r.sent(unsafe { &*pkt });
         }
+        // Round again when the native decoder is started again after
+        // failing: it takes the startup packets, then this one. Without one,
+        // FFmpeg's decoder takes them below.
         #[cfg(target_os = "linux")]
-        if let Some(n) = self.native.as_mut() {
+        loop {
+            match self.send_native_replay() {
+                Ok(true) => {}
+                Ok(false) => return Ok(false),
+                Err(e) if e.is_annexb_refused() => return Err(e),
+                Err(e) => {
+                    self.fall_back(&e)?;
+                    continue;
+                }
+            }
+            let Some(n) = self.native.as_mut() else {
+                break;
+            };
             match n.dec.send(pkt) {
                 Ok(accepted) => {
                     if accepted

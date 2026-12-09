@@ -1574,7 +1574,15 @@ pub fn adjust_panel(ctx: &egui::Context, v: &mut View) {
                     1 => {
                         let flat = pb.format.projection == Projection::Flat;
                         let moved = placement_moved(v.settings, Some(pb));
-                        position_tab(ui, &mut pb.settings, flat, moved, in_cinema, v.actions);
+                        position_tab(
+                            ui,
+                            &mut pb.settings,
+                            &v.settings.default_view,
+                            flat,
+                            moved,
+                            in_cinema,
+                            v.actions,
+                        );
                         let rooms = pb.rooms_offered(v.settings, v.passthrough_available);
                         ui.add_space(6.0);
                         video_background(ui, &mut pb.settings, v.settings, rooms);
@@ -1915,17 +1923,17 @@ pub(super) fn placement_row(
 }
 
 /// Position tab: where the picture is, and for a flat screen its size (in
-/// a cinema, where you sit: `cinema` holds the distances that choose its
-/// front to back row).
+/// a cinema, `in_cinema`, its row places you). A slider resets to where
+/// videos start, `d` (Settings › Video position), a turn to none.
 fn position_tab(
     ui: &mut egui::Ui,
     s: &mut ViewSettings,
+    d: &ViewSettings,
     flat: bool,
     moved: bool,
     in_cinema: bool,
     actions: &mut Vec<Action>,
 ) {
-    let d = ViewSettings::default();
     widgets::rows(ui, |r| {
         placement_row(r, tr!("adjust-placement-start-desc"), moved, actions);
     });
@@ -1964,7 +1972,7 @@ fn position_tab(
                 None,
                 &mut s.zoom,
                 0.5..=2.5,
-                1.0,
+                d.zoom,
                 "×",
                 2,
             );
@@ -2035,7 +2043,7 @@ fn position_tab(
                 None,
                 &mut s.screen_curvature,
                 0.0..=1.0,
-                0.0,
+                d.screen_curvature,
                 "",
                 2,
             );
@@ -3050,7 +3058,7 @@ fn subtitle_style_moved(s: &ViewSettings, global: &ViewSettings) -> bool {
             global.subtitle_distance,
         )
         || s.subtitle_colour
-            .is_some_and(|c| Some(c) != global.subtitle_colour)
+            .is_some_and(|c| c != global.subtitle_colour.unwrap_or(SUBTITLE_COLOUR))
 }
 
 /// Rows of the picker's body that [`subtitle_style`] needs.
@@ -3126,10 +3134,13 @@ fn subtitle_style(ctx: &egui::Context, v: &mut View) {
             });
             style_column(&mut ui, column(1.0), "subtitle-colour", |ui| {
                 let follow = global.subtitle_colour.unwrap_or(SUBTITLE_COLOUR);
-                let mut c = s.subtitle_colour.unwrap_or(follow);
+                let shown = s.subtitle_colour.unwrap_or(follow);
+                let mut c = shown;
                 subtitle_colour_choice(ui, &mut c, follow, true);
-                // The same as Settings', it follows Settings again.
-                s.subtitle_colour = (c != follow).then_some(c);
+                // Picked the same as Settings', it follows Settings again.
+                if c != shown {
+                    s.subtitle_colour = (c != follow).then_some(c);
+                }
             });
         });
     if back {
@@ -3141,8 +3152,8 @@ fn subtitle_style(ctx: &egui::Context, v: &mut View) {
 }
 
 /// One of [`subtitle_style`]'s two columns in `rect`: a card, scrolling
-/// when what it holds is taller.
-fn style_column(ui: &mut egui::Ui, rect: egui::Rect, salt: &str, add: impl FnOnce(&mut egui::Ui)) {
+/// when what it holds is taller, its scroll kept under `name`.
+fn style_column(ui: &mut egui::Ui, rect: egui::Rect, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     let mut ui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(rect)
@@ -3150,7 +3161,7 @@ fn style_column(ui: &mut egui::Ui, rect: egui::Rect, salt: &str, add: impl FnOnc
     );
     widgets::card(&mut ui, |ui| {
         egui::ScrollArea::vertical()
-            .id_salt(salt)
+            .id_salt(name)
             .auto_shrink([false, true])
             .show_list(ui, |ui| {
                 egui::Frame::new()
