@@ -1959,24 +1959,30 @@ fn panel_distance_factor(
 
 /// Layer keys back to front, given each panel's distance from the eye: the
 /// furthest first, so nearer panels cover further ones. Panels about as far
-/// away keep `last`'s order. SteamVR shows a layer's new picture a frame
-/// after its new place, so two trading places (the library and the
-/// performance overlay, as the head moved) flashed one's picture where the
-/// other is.
+/// away keep `last`'s order, and one that has just appeared (a toast, the
+/// keyboard) goes in among them by its distance. SteamVR shows a layer's
+/// new picture a frame after its new place, so two trading places (the
+/// library and the performance overlay, as the head moved) flashed one's
+/// picture where the other is.
 fn back_to_front(last: &[u64], mut far: Vec<(u64, f32)>) -> Vec<u64> {
     far.sort_by(|a, b| b.1.total_cmp(&a.1));
-    let kept: Vec<(u64, f32)> = last
+    let mut kept: Vec<(u64, f32)> = last
         .iter()
         .filter_map(|k| far.iter().find(|(key, _)| key == k).copied())
         .collect();
-    let holds = kept.len() == far.len()
-        && kept.iter().enumerate().all(|(i, &(_, a))| {
-            kept[i + 1..]
-                .iter()
-                .all(|&(_, b)| a + LAYER_ORDER_SLACK >= b)
-        });
-    let chosen = if holds { kept } else { far };
-    chosen.into_iter().map(|(key, _)| key).collect()
+    let holds = kept.iter().enumerate().all(|(i, &(_, a))| {
+        kept[i + 1..]
+            .iter()
+            .all(|&(_, b)| a + LAYER_ORDER_SLACK >= b)
+    });
+    if !holds {
+        return far.into_iter().map(|(key, _)| key).collect();
+    }
+    for &(key, d) in far.iter().filter(|(key, _)| !last.contains(key)) {
+        let at = kept.iter().position(|&(_, b)| b < d).unwrap_or(kept.len());
+        kept.insert(at, (key, d));
+    }
+    kept.into_iter().map(|(key, _)| key).collect()
 }
 
 /// Degrees left of forward where the performance overlay starts: just clear of
@@ -2048,10 +2054,15 @@ mod tests {
     }
 
     #[test]
-    fn a_new_layer_sorts_them_all_afresh() {
+    fn a_new_layer_goes_in_by_its_distance_and_the_rest_keep_their_order() {
         assert_eq!(
             back_to_front(&[0], vec![(0, 1.47), (9, 1.5), (3, 0.9)]),
             [9, 0, 3]
+        );
+        // A toast appearing doesn't swap the library and the overlay.
+        assert_eq!(
+            back_to_front(&[0, 9], vec![(0, 1.47), (9, 1.5), (5, 1.0)]),
+            [0, 9, 5]
         );
     }
 
