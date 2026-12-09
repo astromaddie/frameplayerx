@@ -753,6 +753,9 @@ impl App {
                     }
                 }
                 SourcePage::Catalog(j) => {
+                    if let Some(b) = j.folder_mut() {
+                        remove_from_browse(b, &keys, &mut self.thumbs);
+                    }
                     let id = catalog_item_id.as_deref().filter(|_| own_source);
                     for thumb in j.remove_item(id, &keys) {
                         self.thumbs.forget(&thumb);
@@ -829,7 +832,7 @@ impl App {
                     self.ui.toast(tr!("toast-decoder-started"));
                 }
                 if let Some(old) = self.playback.take() {
-                    old.close(&self.services.library);
+                    self.close_video(old);
                 }
                 if let Some(h) = self.services.haptics() {
                     h.load(o.scripts);
@@ -1190,7 +1193,7 @@ impl App {
         // back to software and stuttered ("Hardware decoder busy"). It
         // closes on a thread of its own; the open job waits for it.
         if let Some(p) = self.playback.take() {
-            p.close(&self.services.library);
+            self.close_video(p);
             if let Some(h) = self.services.haptics() {
                 h.clear();
             }

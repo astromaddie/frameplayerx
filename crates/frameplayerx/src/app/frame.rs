@@ -394,12 +394,20 @@ impl App {
         grip
     }
 
-    pub fn frame(&mut self, renderer: &mut Renderer, input: FrameInput) -> FrameOutput {
+    pub fn frame(&mut self, renderer: &mut Renderer, mut input: FrameInput) -> FrameOutput {
         self.update();
         self.screen_shape = renderer.screen_shape();
         if input.recentred {
             self.recenter();
             self.mouse.reseed_on_recenter();
+            self.aim_steady.reset();
+        }
+        let reach = [0, 1].map(|i| self.pointer.reach(i));
+        self.aim_steady.apply(&mut input.hands, reach, input.dt);
+        // A tracked hand's grip is how far its fingers curl, as they do to
+        // point: it doesn't grab.
+        for hand in input.hands.iter_mut().filter(|h| h.tracked) {
+            hand.squeeze = 0.0;
         }
         let mut km_events = Vec::new();
         if let Some(reader) = &mut self.evdev {
@@ -465,6 +473,11 @@ impl App {
         } else {
             0.4
         };
+        // Where the compositor draws the rays, it draws the hands' dot too.
+        let dot_apart = input.layers && self.pointer.rays_shown && self.pointer.hands_point();
+        for p in pointable(&mut self.panels, &mut self.perf, &mut self.scroll_strips) {
+            p.set_dot_apart(dot_apart);
+        }
         let opening = self.open_seq;
         let hover = self.paint_panels(renderer, &input, kb_target);
         self.paint_seek_preview(renderer, &input, hover.filter(|_| opening == self.open_seq));
@@ -487,6 +500,15 @@ impl App {
     /// Background work, remote commands and saving the open video's state.
     fn update(&mut self) {
         self.poll_jobs();
+        if Instant::now() >= self.battery_due {
+            self.battery_due = Instant::now() + BATTERY_EVERY;
+            let battery = crate::battery::read();
+            if battery != self.battery {
+                self.battery = battery;
+                self.panels[MAIN].request_repaint();
+                self.panels[CLOCK].request_repaint();
+            }
+        }
         // Up next plays on with Autoplay; Loop video keeps to the one
         // playing.
         if self
@@ -799,6 +821,7 @@ impl App {
         // The picker opens on its lists, however it was closed.
         if !self.ui.tracks_open {
             self.ui.timing_open = None;
+            self.ui.subtitle_style_open = false;
         }
         self.panels[CLOCK].visible = self.panels[BAR].visible;
         let over_video = playing && !browser;
@@ -1182,6 +1205,7 @@ impl App {
                 playback,
                 queue,
                 folder_play_all,
+                battery,
                 ..
             } = self;
             let folder_play_all = folder_play_all.as_ref().and_then(|scan| {
@@ -1201,6 +1225,7 @@ impl App {
                 actions: &mut actions,
                 passthrough_available,
                 devices: &devices,
+                battery: *battery,
             };
             let r = panels[idx].paint(renderer, input.time, |ctx| match idx {
                 MAIN => ui::library::browser(ctx, &mut view),
@@ -1463,7 +1488,12 @@ impl App {
             .filter(|(_, p)| p.shown())
             .collect();
         let distance = |p: &Panel| (p.pose.w_axis.truncate() - eye).length();
-        order.sort_by(|(_, a), (_, b)| distance(b).total_cmp(&distance(a)));
+        let keys = back_to_front(
+            &self.layer_order,
+            order.iter().map(|(key, p)| (*key, distance(p))).collect(),
+        );
+        order.sort_by_key(|(key, _)| keys.iter().position(|k| k == key));
+        self.layer_order = keys;
         let mut layers = Vec::new();
         for (key, p) in order {
             match p.id {
@@ -1539,10 +1569,15 @@ impl App {
             .filter(|_| pictures)
             .and_then(|v| crate::subtitles::StereoSubs::of(v, &p.format, s.swap_eyes));
         self.subs_split = stereo.is_some();
+        let colour = s
+            .subtitle_colour
+            .unwrap_or(fp_core::view::SUBTITLE_COLOUR)
+            .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
         let key: String = cues
             .iter()
             .map(|c| format!("{}|{}|{};", c.start, c.text, c.bitmaps.len()))
             .chain(stereo.map(|s| format!("{s:?}")))
+            .chain(std::iter::once(format!("{colour:?}")))
             .collect();
         self.subs.visible = !cues.is_empty();
         let (d, size, y) = subtitle_placement(s);
@@ -1560,6 +1595,7 @@ impl App {
                     shaper.as_mut(),
                     stereo.as_ref(),
                     pixel_aspect,
+                    egui::Color32::from_rgb(colour[0], colour[1], colour[2]),
                 );
             }) {
                 log::error!("subtitles: {e}");
@@ -1910,6 +1946,28 @@ fn panel_distance_factor(
     slot.map_or(1.0, |i| 1.0 + offsets.further[i])
 }
 
+/// Layer keys back to front, given each panel's distance from the eye: the
+/// furthest first, so nearer panels cover further ones. Panels about as far
+/// away keep `last`'s order. SteamVR shows a layer's new picture a frame
+/// after its new place, so two trading places (the library and the
+/// performance overlay, as the head moved) flashed one's picture where the
+/// other is.
+fn back_to_front(last: &[u64], mut far: Vec<(u64, f32)>) -> Vec<u64> {
+    far.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let kept: Vec<(u64, f32)> = last
+        .iter()
+        .filter_map(|k| far.iter().find(|(key, _)| key == k).copied())
+        .collect();
+    let holds = kept.len() == far.len()
+        && kept.iter().enumerate().all(|(i, &(_, a))| {
+            kept[i + 1..]
+                .iter()
+                .all(|&(_, b)| a + LAYER_ORDER_SLACK >= b)
+        });
+    let chosen = if holds { kept } else { far };
+    chosen.into_iter().map(|(key, _)| key).collect()
+}
+
 /// Degrees left of forward where the performance overlay starts: just clear of
 /// the library panel and the control bar, given their widths and its own.
 fn perf_start_yaw(library: f32, bar: f32, perf: f32) -> f32 {
@@ -1961,6 +2019,47 @@ fn perf_video(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layers_go_furthest_first() {
+        assert_eq!(back_to_front(&[], vec![(0, 1.0), (9, 1.5)]), [9, 0]);
+    }
+
+    #[test]
+    fn layers_about_as_far_away_keep_their_order() {
+        // The overlay now a little further than the library, as the head moved.
+        assert_eq!(back_to_front(&[0, 9], vec![(0, 1.47), (9, 1.5)]), [0, 9]);
+    }
+
+    #[test]
+    fn layers_trade_places_once_clearly_nearer() {
+        assert_eq!(back_to_front(&[0, 9], vec![(0, 1.0), (9, 1.5)]), [9, 0]);
+    }
+
+    #[test]
+    fn a_new_layer_sorts_them_all_afresh() {
+        assert_eq!(
+            back_to_front(&[0], vec![(0, 1.47), (9, 1.5), (3, 0.9)]),
+            [9, 0, 3]
+        );
+    }
+
+    #[test]
+    fn put_back_without_a_video_brings_the_browse_panel_back() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        app.offsets.main = [20.0, 5.0];
+        app.offsets.further[0] = 0.5;
+        app.offsets.raised[0] = 0.3;
+        app.settings.panel_offsets = app.offsets;
+        assert!(app.playback.is_none());
+        app.apply(Action::ResetPlacement);
+        assert_eq!(app.offsets, Default::default());
+        assert_eq!(app.settings.panel_offsets, Default::default());
+    }
 
     #[test]
     fn the_library_stays_away_while_next_opens_with_the_controls_hidden() {

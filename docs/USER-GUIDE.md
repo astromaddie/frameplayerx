@@ -207,7 +207,8 @@ drive, as folders.
 - **Add it:** nothing to add: **On this device** is the first source on
   Home.
 - **Browsing:** folders and files: search the folder you are in, order by
-  name, date or size, and **Queue all** (see
+  name, date or size, see on each video's picture how far it was watched
+  (a check once it was), and **Queue all** (see
   [Up next and playlists](#up-next-and-playlists)).
 - **Watch state:** on the headset.
 
@@ -381,7 +382,10 @@ search shows it: a row each of movies, shows, collections and other
 videos, best matches first (episodes are found through their show), a
 *People* row of the cast and crew whose names match (tap one to see what
 they are in), and a *Tagged* row of what carries a tag with your words in
-it.
+it. When the server shows a *Folders* library, it opens in the folder
+browser other network sources get: the libraries' folders as they are on
+the server's disks, a folder at a time, searched, sorted and played as any
+folder is (libraries of music or photos are left out).
 
 Poster grids are searched, sorted (title, date added, release date,
 rating, length, last watched, shuffle) and filtered by the server:
@@ -906,10 +910,10 @@ scene rather than Dolby's.
 
 **Adjust** (the sliders button on the control bar, or X on the left
 controller) opens the adjust panel for the video playing. Its tabs are
-Format, Position, Stereo, Picture, Passthrough, Chapters and, with haptics
-on, Haptics; between them they hold the format, position, size, IPD/depth,
-stereo alignment, picture controls, subtitle depth, size and height, and
-keyframes (adjustments that change smoothly along the video). **Save for this
+Format, Position, VR (for a 3D 180°, 360° or fisheye video), Picture,
+Passthrough, Chapters and, with haptics on, Haptics; between them they
+hold the format, position, size, IPD/depth, stereo alignment, picture
+controls and keyframes (adjustments that change smoothly along the video). **Save for this
 video** keeps the changes with that video; **Reset** puts the picture's
 own adjustments back.
 
@@ -921,7 +925,7 @@ one step, and holding repeats.
 Where videos start is set in Settings: **Video position** for the screen,
 zoom, height and background, **Picture** for the picture and a 3D video's
 depth and eye alignment, and Sound and subtitles for how far away, how
-big and how high subtitles show.
+big and how high subtitles show, and their colour.
 
 A flat screen's **Height**, **Distance**, **Width** and **Curvature** are
 on the Position tab. Its Height raises or lowers the screen itself (the
@@ -975,7 +979,7 @@ with a chroma key.
 
 ### Comfort focus
 
-**Comfort focus**, on the Stereo tab for stereo 180° and fisheye videos,
+**Comfort focus**, on the VR tab for stereo 180° and fisheye videos,
 is about the thing you're looking at. Without it, rolling your head
 sideways or watching lying down makes close things double, because the two
 pictures stay side by side while your eyes are now one above the other.
@@ -994,7 +998,7 @@ second for something nearer and half a second for something farther.
 Something that passes in front of what you look at leaves the picture as
 it is, unless it stays for about a second or your eyes go to it.
 It assumes the camera's lenses were 63 mm apart, the average eye spacing.
-Settings › Picture › **3D videos** turns it on for every video; turning it
+Settings › Picture › **VR** turns it on for every video; turning it
 on or off for one video keeps that video's choice, and the button beside
 it goes back to the setting.
 
@@ -1094,6 +1098,17 @@ track keeps its own timing with the video, as the picked tracks are kept,
 and **Timing** names how far the playing one is moved. It is greyed while
 no subtitles show, and while a Plex server draws its subtitles into the
 picture.
+
+To change how the subtitles look while you watch, press **Style** over
+their list. In place of the lists it shows **Subtitle size**, **Subtitle
+height** and **Subtitle depth**, and the **Colour** of text subtitles:
+white, yellow, green or cyan with one press, or any colour with the red,
+green and blue sliders (to soften the yellow, say). Styled and picture
+subtitles keep their own colours. These change the video playing, and
+**Save for this video** on the adjust panel keeps them with it, as it does
+its other adjustments; each one's reset puts back the value from Settings ›
+Sound and subtitles, which sets what every video starts with. Press
+**Style** again for the lists.
 
 Subtitles show in any script, with the fonts on the headset: Arabic and
 Hebrew read right to left, and Chinese, Japanese or Korean need a font
@@ -1385,10 +1400,13 @@ stutter, and on a slow connection a picture can take a moment; a video the
 server transcodes has none. **Settings › Playback › Seek bar previews** turns
 the pictures off. Press the video's length after the seek bar to show how
 much is left instead, and again for the length; FramePlayerX keeps your
-choice. Above the bar's left end are the time of day and, unless the video
-loops, when it ends at the speed playing; the library's top bar shows the
-time too, in the headset's time zone and on a 12-hour clock, or a
-24-hour one with **24-hour clock** on in Settings › General. What a
+choice. Above the bar's left end are the time of day, when the video ends
+at the speed playing (unless it loops) and how full the headset's battery
+is: amber once it is nearly empty, with a bolt while it charges. The
+library's top bar shows the time and the battery too; point at the battery
+there for its percentage. The time is in the headset's time zone and on a
+12-hour clock, or a 24-hour one with **24-hour clock** on in Settings ›
+General. What a
 controller shortcut changes, such as the
 volume or a minute's skip, shows for a moment in a small message above where
 the control bar sits.
@@ -1411,7 +1429,9 @@ everything moves the same way: squeeze a grip on it and move your hand to
 move it round you and straight up or down, upright, with the spot you took
 under the pointer; pull the trigger as well to swing it round you instead,
 tilting to face you, and let the trigger go to move it straight again.
-What you move follows your hand smoothly, without its shake. A flat screen
+What you move follows your hand smoothly, without its shake. Only a
+controller's grip moves things: a hand followed by hand tracking curls its
+fingers to point, so its grip is left alone. A flat screen
 takes a grip anywhere off the panels while the controls show (the trigger
 on it is a click, which shows or hides the controls); with them hidden,
 grip and trigger swing it, as Yaw and Pitch do. Point near one of its
@@ -1428,10 +1448,11 @@ While you hold a panel, the thumbstick pushes it away or brings it closer
 too, keeping its size, so it looks smaller further away: the browse panel
 goes from 1 m to 3 m. To put
 them all back where they start, press **Put back** at the top of the
-adjust panel's Position tab: a flat screen (at its starting height and
+adjust panel's Position tab, or of Settings › Video position, which needs
+no video open: a flat screen (at its starting height and
 distance too), the control bar, the adjust panel and the browse panel
 return, each at its usual distance (a 180° or 360° picture keeps its turn;
-the panel's **Reset** puts the picture's own adjustments back).
+the adjust panel's **Reset** puts the picture's own adjustments back).
 
 Drags, turns, tilts, zoom and a flat screen's height and distance count as
 adjustments: keep them for that video with **Save for this video** on the

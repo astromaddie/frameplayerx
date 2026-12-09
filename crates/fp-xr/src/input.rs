@@ -35,6 +35,9 @@ pub struct Hand {
     pub menu: bool,
     /// The bumper above the grip.
     pub shoulder: bool,
+    /// Followed by hand tracking rather than a held controller, where the
+    /// runtime says which (`XR_EXT_hand_tracking_data_source`).
+    pub tracked: bool,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -75,6 +78,7 @@ pub(crate) struct Actions {
     haptic: xr::Action<xr::Haptic>,
     pub hands: [xr::Path; 2],
     aim_spaces: Option<[xr::Space; 2]>,
+    sources: Option<crate::hand_source::HandSources>,
     gaze: Option<xr::Action<xr::Posef>>,
     gaze_space: Option<xr::Space>,
     /// Whether eye tracking was on, for logging when that changes.
@@ -233,6 +237,7 @@ impl Actions {
             haptic,
             hands,
             aim_spaces: None,
+            sources: None,
             gaze: None,
             gaze_space: None,
             gaze_on: std::cell::Cell::new(None),
@@ -330,6 +335,11 @@ impl Actions {
                 .ctx("aim space")
         };
         self.aim_spaces = Some([mk(self.hands[0])?, mk(self.hands[1])?]);
+        self.sources = crate::hand_source::HandSources::new(session);
+        log::info!(
+            "tracked hands told from controllers: {}",
+            if self.sources.is_some() { "yes" } else { "no" }
+        );
         if let Some(gaze) = &self.gaze {
             self.gaze_space = gaze
                 .create_space(session, xr::Path::NULL, xr::Posef::IDENTITY)
@@ -352,8 +362,13 @@ impl Actions {
         {
             return out;
         }
+        let tracked = self
+            .sources
+            .as_ref()
+            .map_or([false; 2], |s| s.tracked(base, time));
         for (i, h) in self.hands.iter().enumerate() {
             let hand = &mut out.hands[i];
+            hand.tracked = tracked[i];
             let mut trigger_note = String::new();
             match self.trigger.state(session, *h) {
                 Ok(s) => {

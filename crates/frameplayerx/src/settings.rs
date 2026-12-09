@@ -512,8 +512,8 @@ impl Settings {
     }
 
     /// Adjustments for a video that has none saved: the defaults, following
-    /// the global chroma key, comfort focus, background, cinema seat and
-    /// screen glow.
+    /// the global chroma key, comfort focus, background, cinema seat, screen
+    /// glow and subtitle colour.
     pub fn new_video_view(&self) -> ViewSettings {
         ViewSettings {
             key_own: Some(false),
@@ -521,6 +521,7 @@ impl Settings {
             environment: BackgroundEnvironment::UseGlobal,
             cinema_row: None,
             cinema_curvature: None,
+            subtitle_colour: None,
             screen_glow: None,
             glow_brightness: None,
             glow_spread: None,
@@ -823,6 +824,18 @@ mod tests {
         assert_eq!(view.environment, BackgroundEnvironment::UseGlobal);
         assert_eq!(view.cinema_row, None, "a new video follows the global row");
         assert_eq!(view.cinema_curvature, None, "and the global curve");
+        let yellow = Settings {
+            default_view: ViewSettings {
+                subtitle_colour: Some([1.0, 1.0, 0.0]),
+                ..ViewSettings::default()
+            },
+            ..Settings::default()
+        };
+        assert_eq!(
+            yellow.new_video_view().subtitle_colour,
+            None,
+            "and the subtitle colour"
+        );
         assert_eq!(p.default_format, fp_core::format::VideoFormat::FALLBACK);
         assert_eq!(p.fisheye_presets, FISHEYE_PRESETS);
         assert_eq!(p.fisheye_start, FISHEYE_START);

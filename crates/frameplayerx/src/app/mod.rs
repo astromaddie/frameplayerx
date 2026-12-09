@@ -91,6 +91,8 @@ pub enum LayerDraw {
         pose: (Vec3, Quat),
         size: Vec2,
     },
+    /// The pointer's dot, facing out of the panel it is on.
+    Dot { pose: (Vec3, Quat), size: Vec2 },
 }
 
 /// What to draw and do this frame.
@@ -142,7 +144,13 @@ const PERF_LAYER: u64 = 9;
 /// The panels with a strip of keys beside them that scroll their lists
 /// hands-free, and the strips' first quad layer.
 const SCROLLED: [usize; 3] = [MAIN, ADJUST, TRACKS];
+
+/// How often the battery is read: it changes by a percent in minutes.
+const BATTERY_EVERY: Duration = Duration::from_secs(30);
 const SCROLL_LAYER: u64 = PERF_LAYER + 1;
+/// How much nearer (metres) a panel drawn under another must get before it
+/// is drawn over it instead (see `App::compose`).
+const LAYER_ORDER_SLACK: f32 = 0.1;
 /// A scroll strip's width in points: two keys and the room round them (see
 /// `ui::widgets::scroll_strip`).
 const SCROLL_STRIP_PTS: f32 = 120.0;
@@ -232,6 +240,8 @@ pub struct App {
     perf_monitor: Option<crate::perf::Monitor>,
     perf_readings: Option<crate::perf::Readings>,
     perf_shown: ui::perf::Overlay,
+    /// The panels' quad layers last frame, back to front.
+    layer_order: Vec<u64>,
     sub_key: String,
     sub_textures: Vec<egui::TextureHandle>,
     /// The subtitle panel holds a 3D video's pictures, an eye's on each half.
@@ -246,6 +256,10 @@ pub struct App {
     /// They are on the picture.
     styled_shown: bool,
     pointer: Pointer,
+    aim_steady: crate::stabilize::AimStabilizer,
+    /// The headset's battery, beside the clocks, and when to read it next.
+    pub battery: Option<crate::battery::Battery>,
+    pub battery_due: Instant,
     head_pointer: hands_free::HeadPointer,
     evdev: Option<crate::evdev::EvdevReader>,
     injected_km: Vec<crate::evdev::KmEvent>,
@@ -482,6 +496,7 @@ impl App {
             perf_monitor: None,
             perf_readings: None,
             perf_shown: Default::default(),
+            layer_order: Vec::new(),
             sub_key: String::new(),
             sub_textures: Vec::new(),
             subs_split: false,
@@ -491,6 +506,9 @@ impl App {
             styled_for: None,
             styled_shown: false,
             pointer: Pointer::default(),
+            aim_steady: Default::default(),
+            battery: crate::battery::read(),
+            battery_due: Instant::now() + BATTERY_EVERY,
             head_pointer: hands_free::HeadPointer::default(),
             evdev: None,
             injected_km: Vec::new(),

@@ -131,6 +131,8 @@ settings-fisheye-presets-desc = The angles offered under Fisheye lens. Add one f
 # Before the fisheye presets: the angle a video gets when Fisheye is picked for it.
 settings-fisheye-start = Fisheye starts at
 settings-video-position-desc = Where videos start. A video you adjust in the player keeps its own.
+# Settings › Video position, beside Put back: "this panel" is the browse panel it is on.
+settings-placement-desc = Where a flat screen, the control bar, the adjust panel, this panel and the performance overlay start.
 settings-picture-desc = How videos look until you adjust them. A video you adjust in the player keeps its own.
 adjust-preset-rename = Rename
 adjust-preset-delete = Delete
@@ -145,7 +147,6 @@ settings-crop-bars = Crop black bars
 settings-crop-bars-desc = A video with black bars gets a screen of its own shape. If the picture or subtitles reach into the bars, the screen opens out to fit them.
 settings-vr-videos = 180° and 360° videos
 settings-all-videos = All videos
-settings-3d-videos = 3D videos
 settings-height = Height
 settings-height-desc = Raise or lower yourself in videos without their own.
 settings-background = Background
@@ -197,6 +198,14 @@ settings-subtitle-size = Subtitle size
 settings-subtitle-size-desc = How big subtitles look, at any depth.
 settings-subtitle-height = Subtitle height
 settings-subtitle-height-desc = How far above or below the middle of the picture subtitles sit.
+settings-subtitle-colour = Subtitle colour
+# Under the subtitle colour: what it applies to.
+subtitle-colour-desc = For text subtitles: styled and picture subtitles keep their own colours.
+# Colours offered for subtitles.
+colour-white = White
+colour-yellow = Yellow
+colour-green = Green
+colour-cyan = Cyan
 settings-your-room = Your room
 settings-show-room = Show your room
 settings-show-room-desc = Around flat videos and the menus.
@@ -424,6 +433,9 @@ player-autoplay = Autoplay the next video
 player-speed = Speed
 # The time of day ($now) and when the video playing ends at its speed ($end), above the control bar: 22:05  ·  Ends at 23:23.
 player-clock-end = { $now }  ·  Ends at { $end }
+# Over the battery icon beside the clock: how full the headset's battery is ($percent, 0 to 100).
+battery-level = Battery { $percent }%
+battery-charging = Battery { $percent }%, charging
 # A tooltip on the video's length after the seek bar, which pressing swaps for how much is left: $time is that, as 1:18:45.
 player-remaining-tip = Remaining { $time }
 # A tooltip on how much of the video is left after the seek bar, which pressing swaps for its length: $time is that, as 1:42:10.
@@ -573,6 +585,9 @@ tracks-timing-later-side = Later
 tracks-timing-off = Pick subtitles to change their timing.
 # A tooltip on the Timing button: the media server draws these subtitles into the video it transcodes.
 tracks-timing-in-picture = The server draws these subtitles into the picture, so their timing can't change.
+# On a button over the subtitle list: opens the subtitles' size, height, depth and colour in the picker.
+tracks-style = Style
+tracks-style-tip = Size, height, depth and colour of this video's subtitles
 # Short: a column's title: whether the file plays as it is or the server transcodes it.
 tracks-quality = Quality
 # The file; the server transcodes it when the file can't play.
@@ -611,8 +626,8 @@ player-decoder-hardware = Hardware ({ $decoder })
 player-decoder-software = Software ({ $decoder }): { $why }
 # Short: a tab.
 adjust-position = Position
-# Short: a tab.
-adjust-stereo = Stereo
+# Short: a tab of the adjust panel, and a heading in Settings › Picture. Depth and eye alignment for 3D 180°, 360° and fisheye videos, the only ones it shows for.
+adjust-vr = VR
 # Short: a tab.
 adjust-picture = Picture
 # Short: a tab.

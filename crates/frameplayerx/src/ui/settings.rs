@@ -648,8 +648,13 @@ fn playback(ui: &mut egui::Ui, v: &mut View) {
 
 /// Where videos start: the defaults for a video with no adjustments saved.
 fn video_position(ui: &mut egui::Ui, v: &mut View) {
-    let d = &mut v.settings.default_view;
     note(ui, tr!("settings-video-position-desc"));
+    // Here too, so the browse panel can be put back without a video open.
+    let moved = super::player::placement_moved(v.settings, v.playback.as_deref());
+    widgets::rows(ui, |r| {
+        super::player::placement_row(r, tr!("settings-placement-desc"), moved, v.actions);
+    });
+    let d = &mut v.settings.default_view;
     heading(ui, tr!("settings-flat-videos"));
     widgets::rows(ui, |r| {
         r.slider(
@@ -741,8 +746,8 @@ fn picture(ui: &mut egui::Ui, v: &mut View) {
     note(ui, tr!("settings-picture-desc"));
     heading(ui, tr!("settings-all-videos"));
     super::player::picture_tab(ui, d);
-    heading(ui, tr!("settings-3d-videos"));
-    super::player::stereo_tab(ui, d, None, true, false);
+    heading(ui, tr!("adjust-vr"));
+    super::player::vr_tab(ui, d, None, true);
 }
 
 fn sound(ui: &mut egui::Ui, v: &mut View) {
@@ -861,6 +866,13 @@ fn subtitles(ui: &mut egui::Ui, s: &mut crate::settings::Settings, languages_ope
             0,
         );
     });
+    ui.add_space(14.0);
+    widgets::section_label(ui, tr!("settings-subtitle-colour"));
+    ui.add_space(6.0);
+    let white = fp_core::view::SUBTITLE_COLOUR;
+    let mut c = s.default_view.subtitle_colour.unwrap_or(white);
+    super::player::subtitle_colour_choice(ui, &mut c, white, false);
+    s.default_view.subtitle_colour = (c != white).then_some(c);
 }
 
 fn passthrough(ui: &mut egui::Ui, v: &mut View) {

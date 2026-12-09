@@ -25,15 +25,23 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 /// quite does, so they never showed in the headset.
 pub trait Tip {
     fn tip(self, word: &str) -> Self;
+    /// [`Tip::tip`] by the part `over`, for a control whose parts say
+    /// different things.
+    fn tip_over(self, word: &str, over: Rect) -> Self;
 }
 
 impl Tip for Response {
     fn tip(self, word: &str) -> Response {
+        let over = self.rect;
+        self.tip_over(word, over)
+    }
+
+    fn tip_over(self, word: &str, over: Rect) -> Response {
         // A control that can't be used says why too.
-        let over = self.hovered() || (!self.enabled() && self.contains_pointer());
+        let shown = self.hovered() || (!self.enabled() && self.contains_pointer());
         let t = self
             .ctx
-            .animate_bool_with_time(self.id.with("tip"), over, 0.1);
+            .animate_bool_with_time(self.id.with("tip"), shown, 0.1);
         if t > 0.01 {
             let painter = self.ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Tooltip,
@@ -50,14 +58,14 @@ impl Tip for Response {
             );
             let size = g.size() + Vec2::new(18.0, 10.0);
             // Above the control, or below it at the top edge of the panel.
-            let above = self.rect.top() - size.y - 8.0;
+            let above = over.top() - size.y - 8.0;
             let y = if above >= screen.top() + 2.0 {
                 above + (1.0 - t) * 4.0
             } else {
-                self.rect.bottom() + 8.0 - (1.0 - t) * 4.0
+                over.bottom() + 8.0 - (1.0 - t) * 4.0
             };
             let x = fit(
-                self.rect.center().x - size.x / 2.0,
+                over.center().x - size.x / 2.0,
                 size.x,
                 screen.left() + 4.0,
                 screen.right() - 4.0,
@@ -1884,6 +1892,38 @@ pub fn pause_mark(painter: &egui::Painter, center: Pos2, size: f32, color: Color
             CornerRadius::same((bar.x * 0.3) as u8),
             color,
         );
+    }
+}
+
+/// The battery's icon for how full it is, a bolt while it charges, and its
+/// colour: the warning colour once it is nearly empty.
+pub fn battery_icon(b: crate::battery::Battery) -> (&'static str, Color32) {
+    use super::icons::*;
+    let icon = match (b.charging, b.percent) {
+        (true, _) => BATTERY_CHARGING,
+        (false, 90..) => BATTERY_FULL,
+        (false, 60..) => BATTERY_HIGH,
+        (false, 35..) => BATTERY_MEDIUM,
+        (false, BATTERY_LOW_PERCENT..) => BATTERY_LOW,
+        (false, _) => BATTERY_WARNING,
+    };
+    let color = if !b.charging && b.percent < BATTERY_LOW_PERCENT {
+        theme::WARN
+    } else {
+        theme::TEXT_2
+    };
+    (icon, color)
+}
+
+/// Below this the battery shows as nearly empty.
+const BATTERY_LOW_PERCENT: u8 = 15;
+
+/// How full the battery is, and whether it charges, in words.
+pub fn battery_text(b: crate::battery::Battery) -> String {
+    if b.charging {
+        tr!("battery-charging", percent = b.percent)
+    } else {
+        tr!("battery-level", percent = b.percent)
     }
 }
 

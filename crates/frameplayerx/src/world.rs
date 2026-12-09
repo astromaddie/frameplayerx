@@ -34,6 +34,9 @@ pub struct Panel {
     /// How far a hands-free hold on it has got, 0 to 1: a ring round the
     /// dot.
     pub hold: Option<f32>,
+    /// The hands' dot is a layer of its own, not drawn in this panel's
+    /// picture.
+    dot_apart: bool,
     /// 0 hidden → 1 shown, following `visible` over a short fade.
     fade: f32,
     events: Vec<Event>,
@@ -67,6 +70,7 @@ impl Panel {
             solid: None,
             opacity: 1.0,
             hold: None,
+            dot_apart: false,
             fade: 0.0,
             events: Vec::new(),
             hovered: false,
@@ -164,6 +168,15 @@ impl Panel {
         self.repaint_requested = true;
     }
 
+    /// Leaves the hands' dot out of this panel's picture, while it is a layer
+    /// of its own.
+    pub fn set_dot_apart(&mut self, apart: bool) {
+        if self.dot_apart != apart {
+            self.dot_apart = apart;
+            self.repaint_requested = true;
+        }
+    }
+
     /// Whether egui should run this frame.
     pub fn needs_paint(&self) -> bool {
         if !self.visible {
@@ -203,14 +216,18 @@ impl Panel {
             self.id = Some(renderer.create_panel(self.px[0], self.px[1])?);
         }
         let input = self.input(time);
-        let (hovered, hold) = (self.hovered, self.hold);
+        let (hovered, hold, dot_apart) = (self.hovered, self.hold, self.dot_apart);
         let mut ui = ui;
         let out = self.ctx.run(input, |ctx| {
             crate::hands_free::clear_lists(ctx);
             ui(ctx);
             // The pointer's dot, drawn with the panel so it sits exactly on
-            // it (a quad layer would cover one drawn in the scene).
-            if hovered && let Some(p) = ctx.input(|i| i.pointer.hover_pos()) {
+            // it (a quad layer would cover one drawn in the scene), unless
+            // it is a layer of its own.
+            if hovered
+                && !dot_apart
+                && let Some(p) = ctx.input(|i| i.pointer.hover_pos())
+            {
                 let painter = ctx.layer_painter(egui::LayerId::new(
                     egui::Order::Debug,
                     egui::Id::new("pointer-dot"),
@@ -565,6 +582,8 @@ pub struct Aim {
     pub dir: Vec3,
     /// Index into the panel list and the hit position.
     pub hit: Option<(usize, f32, Pos2)>,
+    /// The hit panel's orientation and metres per point, for the dot.
+    face: Option<(Quat, f32)>,
 }
 
 impl Aim {
@@ -576,7 +595,17 @@ impl Aim {
             .filter(|(_, p)| p.visible)
             .filter_map(|(i, p)| p.hit(origin, dir).map(|(t, point)| (i, t, point)))
             .min_by(|a, b| a.1.total_cmp(&b.1));
-        Self { origin, dir, hit }
+        let face = hit.map(|(i, _, _)| {
+            let p = &panels[i];
+            let rot = p.pose.to_scale_rotation_translation().1;
+            (rot, p.size.x / p.points().x)
+        });
+        Self {
+            origin,
+            dir,
+            hit,
+            face,
+        }
     }
 }
 
@@ -588,6 +617,9 @@ const CLICK_REACH: f32 = 40.0;
 const MOUSE_CLICK_REACH: f32 = 6.0;
 
 const DISTANCE_FACTOR: &str = "distance-factor";
+
+/// Across the dot, in panel points: as drawn in a panel's picture.
+const DOT_POINTS: f32 = 14.0;
 
 /// How many times its usual distance the panel drawn by `ctx` is (see
 /// [`Panel::set_distance_factor`]): a wander in points that is the same
@@ -907,6 +939,11 @@ impl Pointer {
         self.pressed_panel
     }
 
+    /// How long hand `i`'s ray was drawn last, if it was.
+    pub fn reach(&self, i: usize) -> Option<f32> {
+        self.aims[i].as_ref().map(|a| self.ray_length(i, a))
+    }
+
     /// How long hand `i`'s ray is drawn: to the panel it points at (5 m at
     /// most), else the flat screen, else 2 m.
     fn ray_length(&self, i: usize, a: &Aim) -> f32 {
@@ -941,8 +978,16 @@ impl Pointer {
         out
     }
 
+    /// Whether a hand's ray drives the pointer, rather than the head or the
+    /// mouse.
+    pub fn hands_point(&self) -> bool {
+        self.aims.iter().any(Option::is_some)
+    }
+
     /// The rays as quad layers: each a thin strip from the hand to what it
-    /// points at, turned to face the eye. (The dot is drawn on the panel.)
+    /// points at, turned to face the eye, then the active hand's dot where
+    /// it lands. The dot is a layer too, so it moves with its ray: painted
+    /// into the panel's picture, it showed a frame or more behind.
     pub fn ray_layers(&self, eye: Vec3, show: bool) -> Vec<crate::app::LayerDraw> {
         let mut out = Vec::new();
         if !show {
@@ -969,6 +1014,14 @@ impl Pointer {
                 active,
                 pose: (centre, rot),
                 size: Vec2::new(len, if active { 0.006 } else { 0.004 }),
+            });
+        }
+        if let Some(a) = self.aims[self.active]
+            && let (Some((_, t, _)), Some((rot, metres_per_point))) = (a.hit, a.face)
+        {
+            out.push(crate::app::LayerDraw::Dot {
+                pose: (a.origin + a.dir * t, rot),
+                size: Vec2::splat(DOT_POINTS * metres_per_point),
             });
         }
         out

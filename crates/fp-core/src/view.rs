@@ -6,6 +6,9 @@ use serde::{Deserialize, Serialize};
 /// The colour around a flat screen to start with, a near-black grey.
 pub const BACKGROUND: [f32; 3] = [0.086, 0.086, 0.11];
 
+/// Plain text subtitles' colour until one is picked.
+pub const SUBTITLE_COLOUR: [f32; 3] = [1.0, 1.0, 1.0];
+
 /// What surrounds a flat video while the room doesn't show.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -56,7 +59,7 @@ pub struct ViewSettings {
     /// stereo depth when something in the scene is very near.
     pub comfort_focus: bool,
     /// Whether this video keeps its own comfort focus setting rather than
-    /// following the global one (Settings > Picture > 3D videos).
+    /// following the global one (Settings > Picture > VR).
     #[serde(default)]
     pub focus_own: Option<bool>,
     /// Picture: brightness and contrast around 0 and 1, saturation 1,
@@ -89,6 +92,10 @@ pub struct ViewSettings {
     /// Where the bottom of the subtitles sits, in degrees above the middle
     /// of the picture (below when negative).
     pub subtitle_height: f32,
+    /// The colour of plain text subtitles, sRGB 0..1; `None` follows
+    /// Settings › Sound and subtitles (white when that has none). Styled and
+    /// picture subtitles keep their own colours.
+    pub subtitle_colour: Option<[f32; 3]>,
     /// Screen glow round a flat screen on a colour background, and its
     /// brightness and spread as shares of their most; `None` follows
     /// Settings › Video position.
@@ -147,6 +154,7 @@ impl Default for ViewSettings {
             subtitle_distance: 2.5,
             subtitle_size: 1.0,
             subtitle_height: -16.0,
+            subtitle_colour: None,
             screen_glow: None,
             glow_brightness: None,
             glow_spread: None,
@@ -229,6 +237,16 @@ impl ViewSettings {
             subtitle_distance: l(self.subtitle_distance, other.subtitle_distance),
             subtitle_size: l(self.subtitle_size, other.subtitle_size),
             subtitle_height: l(self.subtitle_height, other.subtitle_height),
+            subtitle_colour: match (self.subtitle_colour, other.subtitle_colour) {
+                (Some(a), Some(b)) => Some([0, 1, 2].map(|i| l(a[i], b[i]))),
+                (a, b) => {
+                    if t < 0.5 {
+                        a
+                    } else {
+                        b
+                    }
+                }
+            },
             screen_glow: if t < 0.5 {
                 self.screen_glow
             } else {
