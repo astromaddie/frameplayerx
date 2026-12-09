@@ -64,6 +64,7 @@ impl App {
         self.reanchor = true;
         self.panel_drag = None;
         self.offsets.main = [0.0, 0.0];
+        self.offsets.raised[0] = 0.0;
         self.settings.panel_offsets = self.offsets;
         if let Some(p) = &mut self.playback
             && p.format.projection == Projection::Flat
@@ -2052,6 +2053,22 @@ mod tests {
             back_to_front(&[0], vec![(0, 1.47), (9, 1.5), (3, 0.9)]),
             [9, 0, 3]
         );
+    }
+
+    #[test]
+    fn recentering_brings_the_browse_panel_back_in_front_however_it_was_moved() {
+        let settings = Settings {
+            check_updates: false,
+            ..Default::default()
+        };
+        let mut app = App::new(settings, Library::open_in_memory().expect("library"));
+        app.offsets.main = [20.0, 5.0];
+        app.offsets.raised[0] = 0.3;
+        app.offsets.further[0] = 0.5;
+        app.recenter();
+        assert_eq!((app.offsets.main, app.offsets.raised[0]), ([0.0; 2], 0.0));
+        assert_eq!(app.offsets.further[0], 0.5, "as far away as it was put");
+        assert_eq!(app.settings.panel_offsets, app.offsets);
     }
 
     #[test]
