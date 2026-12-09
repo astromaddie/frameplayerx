@@ -3141,8 +3141,8 @@ fn subtitle_style(ctx: &egui::Context, v: &mut View) {
 }
 
 /// One of [`subtitle_style`]'s two columns in `rect`: a card, scrolling
-/// when what it holds is taller.
-fn style_column(ui: &mut egui::Ui, rect: egui::Rect, salt: &str, add: impl FnOnce(&mut egui::Ui)) {
+/// when what it holds is taller, its scroll kept under `name`.
+fn style_column(ui: &mut egui::Ui, rect: egui::Rect, name: &str, add: impl FnOnce(&mut egui::Ui)) {
     let mut ui = ui.new_child(
         egui::UiBuilder::new()
             .max_rect(rect)
@@ -3150,7 +3150,7 @@ fn style_column(ui: &mut egui::Ui, rect: egui::Rect, salt: &str, add: impl FnOnc
     );
     widgets::card(&mut ui, |ui| {
         egui::ScrollArea::vertical()
-            .id_salt(salt)
+            .id_salt(name)
             .auto_shrink([false, true])
             .show_list(ui, |ui| {
                 egui::Frame::new()
