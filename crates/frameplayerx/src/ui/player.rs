@@ -1574,7 +1574,15 @@ pub fn adjust_panel(ctx: &egui::Context, v: &mut View) {
                     1 => {
                         let flat = pb.format.projection == Projection::Flat;
                         let moved = placement_moved(v.settings, Some(pb));
-                        position_tab(ui, &mut pb.settings, flat, moved, in_cinema, v.actions);
+                        position_tab(
+                            ui,
+                            &mut pb.settings,
+                            &v.settings.default_view,
+                            flat,
+                            moved,
+                            in_cinema,
+                            v.actions,
+                        );
                         let rooms = pb.rooms_offered(v.settings, v.passthrough_available);
                         ui.add_space(6.0);
                         video_background(ui, &mut pb.settings, v.settings, rooms);
@@ -1915,17 +1923,17 @@ pub(super) fn placement_row(
 }
 
 /// Position tab: where the picture is, and for a flat screen its size (in
-/// a cinema, where you sit: `cinema` holds the distances that choose its
-/// front to back row).
+/// a cinema, `in_cinema`, its row places you). A slider resets to where
+/// videos start, `d` (Settings › Video position), a turn to none.
 fn position_tab(
     ui: &mut egui::Ui,
     s: &mut ViewSettings,
+    d: &ViewSettings,
     flat: bool,
     moved: bool,
     in_cinema: bool,
     actions: &mut Vec<Action>,
 ) {
-    let d = ViewSettings::default();
     widgets::rows(ui, |r| {
         placement_row(r, tr!("adjust-placement-start-desc"), moved, actions);
     });
@@ -1964,7 +1972,7 @@ fn position_tab(
                 None,
                 &mut s.zoom,
                 0.5..=2.5,
-                1.0,
+                d.zoom,
                 "×",
                 2,
             );
@@ -2035,7 +2043,7 @@ fn position_tab(
                 None,
                 &mut s.screen_curvature,
                 0.0..=1.0,
-                0.0,
+                d.screen_curvature,
                 "",
                 2,
             );
