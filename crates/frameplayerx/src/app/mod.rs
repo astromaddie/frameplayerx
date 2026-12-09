@@ -145,6 +145,9 @@ const PERF_LAYER: u64 = 9;
 /// hands-free, and the strips' first quad layer.
 const SCROLLED: [usize; 3] = [MAIN, ADJUST, TRACKS];
 const SCROLL_LAYER: u64 = PERF_LAYER + 1;
+/// How much nearer (metres) a panel drawn under another must get before it
+/// is drawn over it instead (see `App::compose`).
+const LAYER_ORDER_SLACK: f32 = 0.1;
 /// A scroll strip's width in points: two keys and the room round them (see
 /// `ui::widgets::scroll_strip`).
 const SCROLL_STRIP_PTS: f32 = 120.0;
@@ -234,6 +237,8 @@ pub struct App {
     perf_monitor: Option<crate::perf::Monitor>,
     perf_readings: Option<crate::perf::Readings>,
     perf_shown: ui::perf::Overlay,
+    /// The panels' quad layers last frame, back to front.
+    layer_order: Vec<u64>,
     sub_key: String,
     sub_textures: Vec<egui::TextureHandle>,
     /// The subtitle panel holds a 3D video's pictures, an eye's on each half.
@@ -485,6 +490,7 @@ impl App {
             perf_monitor: None,
             perf_readings: None,
             perf_shown: Default::default(),
+            layer_order: Vec::new(),
             sub_key: String::new(),
             sub_textures: Vec::new(),
             subs_split: false,

@@ -1476,7 +1476,12 @@ impl App {
             .filter(|(_, p)| p.shown())
             .collect();
         let distance = |p: &Panel| (p.pose.w_axis.truncate() - eye).length();
-        order.sort_by(|(_, a), (_, b)| distance(b).total_cmp(&distance(a)));
+        let keys = back_to_front(
+            &self.layer_order,
+            order.iter().map(|(key, p)| (*key, distance(p))).collect(),
+        );
+        order.sort_by_key(|(key, _)| keys.iter().position(|k| k == key));
+        self.layer_order = keys;
         let mut layers = Vec::new();
         for (key, p) in order {
             match p.id {
@@ -1923,6 +1928,28 @@ fn panel_distance_factor(
     slot.map_or(1.0, |i| 1.0 + offsets.further[i])
 }
 
+/// Layer keys back to front, given each panel's distance from the eye: the
+/// furthest first, so nearer panels cover further ones. Panels about as far
+/// away keep `last`'s order. SteamVR shows a layer's new picture a frame
+/// after its new place, so two trading places (the library and the
+/// performance overlay, as the head moved) flashed one's picture where the
+/// other is.
+fn back_to_front(last: &[u64], mut far: Vec<(u64, f32)>) -> Vec<u64> {
+    far.sort_by(|a, b| b.1.total_cmp(&a.1));
+    let kept: Vec<(u64, f32)> = last
+        .iter()
+        .filter_map(|k| far.iter().find(|(key, _)| key == k).copied())
+        .collect();
+    let holds = kept.len() == far.len()
+        && kept.iter().enumerate().all(|(i, &(_, a))| {
+            kept[i + 1..]
+                .iter()
+                .all(|&(_, b)| a + LAYER_ORDER_SLACK >= b)
+        });
+    let chosen = if holds { kept } else { far };
+    chosen.into_iter().map(|(key, _)| key).collect()
+}
+
 /// Degrees left of forward where the performance overlay starts: just clear of
 /// the library panel and the control bar, given their widths and its own.
 fn perf_start_yaw(library: f32, bar: f32, perf: f32) -> f32 {
@@ -1974,6 +2001,30 @@ fn perf_video(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layers_go_furthest_first() {
+        assert_eq!(back_to_front(&[], vec![(0, 1.0), (9, 1.5)]), [9, 0]);
+    }
+
+    #[test]
+    fn layers_about_as_far_away_keep_their_order() {
+        // The overlay now a little further than the library, as the head moved.
+        assert_eq!(back_to_front(&[0, 9], vec![(0, 1.47), (9, 1.5)]), [0, 9]);
+    }
+
+    #[test]
+    fn layers_trade_places_once_clearly_nearer() {
+        assert_eq!(back_to_front(&[0, 9], vec![(0, 1.0), (9, 1.5)]), [9, 0]);
+    }
+
+    #[test]
+    fn a_new_layer_sorts_them_all_afresh() {
+        assert_eq!(
+            back_to_front(&[0], vec![(0, 1.47), (9, 1.5), (3, 0.9)]),
+            [9, 0, 3]
+        );
+    }
 
     #[test]
     fn the_library_stays_away_while_next_opens_with_the_controls_hidden() {
