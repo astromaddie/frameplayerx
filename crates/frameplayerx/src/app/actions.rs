@@ -519,24 +519,31 @@ impl App {
         });
     }
 
-    /// Closes `p`, which saves how far it was watched, and shows that on
-    /// its row in the folder listed, which isn't listed again.
+    /// Closes `p`, and shows on its row in the folder listed, which isn't
+    /// listed again, how far it got, as its server or the watch history
+    /// now has it: neither keeps a play with the history off and no
+    /// server, and a video once watched stays watched.
     pub(super) fn close_video(&mut self, p: Playback) {
         let location = p.request.location.clone();
+        let kept = p.reports_watching() || self.settings.watch_history;
+        let (at, length) = (p.player.position(), p.player.duration());
+        let ended = p.player.state() == PlayerState::Ended;
         p.close(&self.services.library);
-        let library = &self.services.library;
         let Some(e) = self
             .ui
             .folder_mut()
+            .filter(|_| kept)
             .and_then(|b| b.entries.iter_mut().find(|e| e.location == location))
         else {
             return;
         };
-        if let Ok(Some(r)) = library.get_by_location(&location) {
-            e.progress = r.progress().map(|p| p as f32);
-            e.played = r.play_count > 0;
-            self.panels[MAIN].request_repaint();
+        if ended || (length > 0.0 && at >= length * fp_library::WATCHED_FRACTION) {
+            e.progress = Some(0.0);
+            e.played = true;
+        } else if length > 0.0 {
+            e.progress = Some((at / length).clamp(0.0, 1.0) as f32);
         }
+        self.panels[MAIN].request_repaint();
     }
 
     /// Closes the video, and drops one still opening.

@@ -1384,6 +1384,11 @@ impl Playback {
                 .is_some_and(|id| id != "0")
     }
 
+    /// Its server hears how watching it goes, and keeps where it got.
+    pub fn reports_watching(&self) -> bool {
+        self.watch.is_some() || self.pending_watch.is_some()
+    }
+
     pub fn timing(&self, kind: TrackKind) -> Timing {
         let kept = |track: Option<TimedTrack>| track.map_or(Timing::Nothing, Timing::Kept);
         match kind {
