@@ -1744,7 +1744,15 @@ fn episode_row(ui: &mut egui::Ui, v: &mut View, e: &CatalogItem) -> (bool, bool)
     if let Some(b) = vr_badge(e) {
         facts.push(b);
     }
+    let full_title = title.clone();
     let title = text(title, theme::font(Weight::SemiBold, 18.0), theme::TEXT, 1);
+    let line = egui::Rect::from_min_size(egui::pos2(left, rect.top() + 14.0), title.size());
+    // A title cut short shows whole while it is pointed at.
+    let resp = if title.elided && resp.hover_pos().is_some_and(|p| line.contains(p)) {
+        resp.tip_over(&full_title, line)
+    } else {
+        resp
+    };
     let facts = text(
         facts.join("  ·  "),
         theme::font(Weight::Regular, 15.0),

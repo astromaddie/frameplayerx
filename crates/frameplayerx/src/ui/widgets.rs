@@ -25,15 +25,23 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
 /// quite does, so they never showed in the headset.
 pub trait Tip {
     fn tip(self, word: &str) -> Self;
+    /// [`Tip::tip`] by the part `over`, for a control whose parts say
+    /// different things.
+    fn tip_over(self, word: &str, over: Rect) -> Self;
 }
 
 impl Tip for Response {
     fn tip(self, word: &str) -> Response {
+        let over = self.rect;
+        self.tip_over(word, over)
+    }
+
+    fn tip_over(self, word: &str, over: Rect) -> Response {
         // A control that can't be used says why too.
-        let over = self.hovered() || (!self.enabled() && self.contains_pointer());
+        let shown = self.hovered() || (!self.enabled() && self.contains_pointer());
         let t = self
             .ctx
-            .animate_bool_with_time(self.id.with("tip"), over, 0.1);
+            .animate_bool_with_time(self.id.with("tip"), shown, 0.1);
         if t > 0.01 {
             let painter = self.ctx.layer_painter(egui::LayerId::new(
                 egui::Order::Tooltip,
@@ -50,14 +58,14 @@ impl Tip for Response {
             );
             let size = g.size() + Vec2::new(18.0, 10.0);
             // Above the control, or below it at the top edge of the panel.
-            let above = self.rect.top() - size.y - 8.0;
+            let above = over.top() - size.y - 8.0;
             let y = if above >= screen.top() + 2.0 {
                 above + (1.0 - t) * 4.0
             } else {
-                self.rect.bottom() + 8.0 - (1.0 - t) * 4.0
+                over.bottom() + 8.0 - (1.0 - t) * 4.0
             };
             let x = fit(
-                self.rect.center().x - size.x / 2.0,
+                over.center().x - size.x / 2.0,
                 size.x,
                 screen.left() + 4.0,
                 screen.right() - 4.0,
