@@ -381,7 +381,10 @@ search shows it: a row each of movies, shows, collections and other
 videos, best matches first (episodes are found through their show), a
 *People* row of the cast and crew whose names match (tap one to see what
 they are in), and a *Tagged* row of what carries a tag with your words in
-it.
+it. When the server shows a *Folders* library, it opens in the folder
+browser other network sources get: the libraries' folders as they are on
+the server's disks, a folder at a time, searched, sorted and played as any
+folder is (libraries of music or photos are left out).
 
 Poster grids are searched, sorted (title, date added, release date,
 rating, length, last watched, shuffle) and filtered by the server:

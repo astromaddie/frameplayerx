@@ -330,6 +330,8 @@ pub(crate) fn item_to_entry(v: &Value, base_url: &str) -> Option<Entry> {
     let id = text(v, "Id")?;
     let name = text(v, "Name").unwrap_or_default();
     match item_type.as_str() {
+        // A music or photo library, as the Folders library lists them all.
+        "CollectionFolder" if !catalog::holds_video(text(v, "CollectionType").as_deref()) => None,
         "CollectionFolder" | "Folder" | "Series" | "Season" | "BoxSet" => {
             let mut e = dir_entry(&name, encode_location(base_url, "folder", &id), None);
             e.thumbnail_url = Some(primary_image(base_url, &id, v));
@@ -2201,6 +2203,28 @@ mod tests {
         assert_eq!(views[1].name, "TV Shows");
         assert_eq!(views[1].location, "mb:http://server:8096#view=v2");
         assert_eq!(views[1].kind, EntryKind::Directory);
+    }
+
+    #[test]
+    fn the_folders_library_lists_the_libraries_that_hold_video() {
+        let v = json!({
+            "Items": [
+                {"Id": "a", "Name": "Movies", "Type": "CollectionFolder", "CollectionType": "movies"},
+                {"Id": "b", "Name": "Music", "Type": "CollectionFolder", "CollectionType": "music"},
+                {"Id": "c", "Name": "Mixed", "Type": "CollectionFolder"}
+            ]
+        });
+        let names: Vec<_> = parse_items(&v, "http://server:8096")
+            .into_iter()
+            .map(|e| (e.name, e.kind))
+            .collect();
+        assert_eq!(
+            names,
+            [
+                ("Movies".to_string(), EntryKind::Directory),
+                ("Mixed".to_string(), EntryKind::Directory)
+            ]
+        );
     }
 
     #[test]

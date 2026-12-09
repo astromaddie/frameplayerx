@@ -753,6 +753,9 @@ impl App {
                     }
                 }
                 SourcePage::Catalog(j) => {
+                    if let Some(b) = j.folder_mut() {
+                        remove_from_browse(b, &keys, &mut self.thumbs);
+                    }
                     let id = catalog_item_id.as_deref().filter(|_| own_source);
                     for thumb in j.remove_item(id, &keys) {
                         self.thumbs.forget(&thumb);

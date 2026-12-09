@@ -627,6 +627,7 @@ impl SourceView {
             SourcePage::Folders(b) => Some(b),
             SourcePage::Local(l) => l.folder.as_mut(),
             SourcePage::Library(l) if l.folders => l.folder.as_mut(),
+            SourcePage::Catalog(j) => j.folder_mut(),
             _ => None,
         }
     }
@@ -651,7 +652,12 @@ impl SourceView {
                     }
                 }
             }
-            SourcePage::Catalog(j) => trail.extend(j.pages.iter().skip(1).map(catalog::page_name)),
+            SourcePage::Catalog(j) => {
+                trail.extend(j.pages.iter().skip(1).map(catalog::page_name));
+                if let Some(b) = j.folder() {
+                    trail.extend(b.names.iter().cloned());
+                }
+            }
             SourcePage::Feed(f) => trail.extend(f.details_title()),
             SourcePage::Downloads(d) => trail.extend(d.source.as_ref().map(|(_, n)| n.clone())),
         }
@@ -676,6 +682,11 @@ impl SourceView {
                 l.folder.as_mut().map_or(Back::Done, |b| b.up_to(level - 1))
             }
             SourcePage::Library(_) => Back::Done,
+            // A place inside a folder page's folders, or that page itself.
+            SourcePage::Catalog(j) if j.folder().is_some() && level + 1 >= j.pages.len() => {
+                let top = j.pages.len() - 1;
+                j.folder_mut().map_or(Back::Done, |b| b.up_to(level - top))
+            }
             SourcePage::Catalog(j) => {
                 j.show_filters(false);
                 j.pages.truncate(level + 1);
@@ -722,6 +733,10 @@ impl SourceView {
             SourcePage::Catalog(j) if j.filters_open() => {
                 j.show_filters(false);
                 Back::Done
+            }
+            // Up a folder page's folders, then off it.
+            SourcePage::Catalog(j) if j.folder().is_some_and(|b| !b.stack.is_empty()) => {
+                j.folder_mut().and_then(parent).unwrap_or(Back::Done)
             }
             SourcePage::Catalog(j) if j.pages.len() > 1 => {
                 j.pages.pop();
@@ -1604,6 +1619,60 @@ mod tests {
         assert_eq!(sv.trail().len(), 3);
         assert!(matches!(sv.up_to(0), Back::Done));
         assert_eq!(sv.trail(), ["Jellyfin"], "the server's home");
+    }
+
+    #[test]
+    fn a_servers_folders_library_is_browsed_as_folders_and_left_by_back() {
+        let folders = |stack_to: &[(&str, &str)]| {
+            let mut b = Browse {
+                source: "jf".into(),
+                location: Some("view".into()),
+                ..Default::default()
+            };
+            for (name, location) in stack_to {
+                b.enter(name, (*location).into());
+            }
+            let mut j = catalog::CatalogView::new(1);
+            j.pages.push(catalog::Page {
+                seq: 2,
+                request_seq: None,
+                loading: false,
+                error: None,
+                body: catalog::Body::Folders {
+                    name: "Folders".into(),
+                    browse: Box::new(b),
+                },
+            });
+            SourceView {
+                source: "jf".into(),
+                name: "Jellyfin".into(),
+                page: SourcePage::Catalog(j),
+            }
+        };
+        let mut sv = folders(&[("Movies", "movies"), ("Alien", "alien")]);
+        assert_eq!(sv.trail(), ["Jellyfin", "Folders", "Movies", "Alien"]);
+        assert!(sv.folder_mut().is_some(), "its listings come to it");
+        match sv.back() {
+            Back::Parent(a) => assert!(matches!(
+                *a,
+                Action::Browse { location: Some(ref l), .. } if l == "movies"
+            )),
+            _ => panic!("back goes up a folder"),
+        }
+        match sv.up_to(1) {
+            Back::Parent(a) => assert!(matches!(
+                *a,
+                Action::Browse { location: Some(ref l), .. } if l == "view"
+            )),
+            _ => panic!("the trail goes to the library's top"),
+        }
+        assert_eq!(sv.trail(), ["Jellyfin", "Folders"]);
+        assert!(matches!(sv.back(), Back::Done), "off the page");
+        assert_eq!(sv.trail(), ["Jellyfin"], "to the server's home");
+
+        let mut sv = folders(&[("Movies", "movies")]);
+        assert!(matches!(sv.up_to(0), Back::Done));
+        assert_eq!(sv.trail(), ["Jellyfin"]);
     }
 
     #[test]
