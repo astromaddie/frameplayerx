@@ -906,10 +906,10 @@ scene rather than Dolby's.
 
 **Adjust** (the sliders button on the control bar, or X on the left
 controller) opens the adjust panel for the video playing. Its tabs are
-Format, Position, Stereo, Picture, Passthrough, Chapters and, with haptics
-on, Haptics; between them they hold the format, position, size, IPD/depth,
-stereo alignment, picture controls, subtitle depth, size and height, and
-keyframes (adjustments that change smoothly along the video). **Save for this
+Format, Position, VR (for a 3D 180°, 360° or fisheye video), Picture,
+Passthrough, Chapters and, with haptics on, Haptics; between them they
+hold the format, position, size, IPD/depth, stereo alignment, picture
+controls and keyframes (adjustments that change smoothly along the video). **Save for this
 video** keeps the changes with that video; **Reset** puts the picture's
 own adjustments back.
 
@@ -921,7 +921,7 @@ one step, and holding repeats.
 Where videos start is set in Settings: **Video position** for the screen,
 zoom, height and background, **Picture** for the picture and a 3D video's
 depth and eye alignment, and Sound and subtitles for how far away, how
-big and how high subtitles show.
+big and how high subtitles show, and their colour.
 
 A flat screen's **Height**, **Distance**, **Width** and **Curvature** are
 on the Position tab. Its Height raises or lowers the screen itself (the
@@ -975,7 +975,7 @@ with a chroma key.
 
 ### Comfort focus
 
-**Comfort focus**, on the Stereo tab for stereo 180° and fisheye videos,
+**Comfort focus**, on the VR tab for stereo 180° and fisheye videos,
 is about the thing you're looking at. Without it, rolling your head
 sideways or watching lying down makes close things double, because the two
 pictures stay side by side while your eyes are now one above the other.
@@ -994,7 +994,7 @@ second for something nearer and half a second for something farther.
 Something that passes in front of what you look at leaves the picture as
 it is, unless it stays for about a second or your eyes go to it.
 It assumes the camera's lenses were 63 mm apart, the average eye spacing.
-Settings › Picture › **3D videos** turns it on for every video; turning it
+Settings › Picture › **VR** turns it on for every video; turning it
 on or off for one video keeps that video's choice, and the button beside
 it goes back to the setting.
 
@@ -1094,6 +1094,17 @@ track keeps its own timing with the video, as the picked tracks are kept,
 and **Timing** names how far the playing one is moved. It is greyed while
 no subtitles show, and while a Plex server draws its subtitles into the
 picture.
+
+To change how the subtitles look while you watch, press **Style** over
+their list. In place of the lists it shows **Subtitle size**, **Subtitle
+height** and **Subtitle depth**, and the **Colour** of text subtitles:
+white, yellow, green or cyan with one press, or any colour with the red,
+green and blue sliders (to soften the yellow, say). Styled and picture
+subtitles keep their own colours. These change the video playing, and
+**Save for this video** on the adjust panel keeps them with it, as it does
+its other adjustments; each one's reset puts back the value from Settings ›
+Sound and subtitles, which sets what every video starts with. Press
+**Style** again for the lists.
 
 Subtitles show in any script, with the fonts on the headset: Arabic and
 Hebrew read right to left, and Chinese, Japanese or Korean need a font

@@ -1545,6 +1545,7 @@ impl Playback {
         if s.environment == BackgroundEnvironment::UseGlobal {
             s.background = global.background;
         }
+        s.subtitle_colour = s.subtitle_colour.or(global.subtitle_colour);
         if let Some(c) = self.found_colour() {
             s.key_color = c;
         }

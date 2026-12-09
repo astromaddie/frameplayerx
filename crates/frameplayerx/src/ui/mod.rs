@@ -1052,6 +1052,9 @@ pub struct UiState {
     pub tracks_open: bool,
     /// The picker shows this list's timing in its place.
     pub timing_open: Option<crate::playback::TrackKind>,
+    /// The picker shows the subtitles' size, height, depth and colour in
+    /// place of its lists.
+    pub subtitle_style_open: bool,
     pub subtitle_search: Option<subtitle_search::Search>,
     pub subtitle_account: subtitle_search::Account,
     /// The last run crashed: asks whether to send a report.
@@ -1168,6 +1171,7 @@ impl Default for UiState {
             adjust_tab: 0,
             tracks_open: false,
             timing_open: None,
+            subtitle_style_open: false,
             subtitle_search: None,
             subtitle_account: Default::default(),
             crash: None,

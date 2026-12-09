@@ -812,6 +812,7 @@ impl App {
         // The picker opens on its lists, however it was closed.
         if !self.ui.tracks_open {
             self.ui.timing_open = None;
+            self.ui.subtitle_style_open = false;
         }
         self.panels[CLOCK].visible = self.panels[BAR].visible;
         let over_video = playing && !browser;
@@ -1557,10 +1558,15 @@ impl App {
             .filter(|_| pictures)
             .and_then(|v| crate::subtitles::StereoSubs::of(v, &p.format, s.swap_eyes));
         self.subs_split = stereo.is_some();
+        let colour = s
+            .subtitle_colour
+            .unwrap_or(fp_core::view::SUBTITLE_COLOUR)
+            .map(|c| (c.clamp(0.0, 1.0) * 255.0).round() as u8);
         let key: String = cues
             .iter()
             .map(|c| format!("{}|{}|{};", c.start, c.text, c.bitmaps.len()))
             .chain(stereo.map(|s| format!("{s:?}")))
+            .chain(std::iter::once(format!("{colour:?}")))
             .collect();
         self.subs.visible = !cues.is_empty();
         let (d, size, y) = subtitle_placement(s);
@@ -1578,6 +1584,7 @@ impl App {
                     shaper.as_mut(),
                     stereo.as_ref(),
                     pixel_aspect,
+                    egui::Color32::from_rgb(colour[0], colour[1], colour[2]),
                 );
             }) {
                 log::error!("subtitles: {e}");

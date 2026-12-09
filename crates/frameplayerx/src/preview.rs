@@ -442,6 +442,13 @@ impl Sim {
                 self.app.repaint_all();
                 self.run_frames(3)?;
             }
+            // The picker on the subtitles' size, height, depth and colour.
+            Some("subtitle-style") => {
+                self.app.ui.tracks_open = true;
+                self.app.ui.subtitle_style_open = true;
+                self.app.repaint_all();
+                self.run_frames(3)?;
+            }
             Some("subtitle-preview") => {
                 subtitle_preview(&mut self.app, parts.get(1).copied().unwrap_or("results"))?;
                 self.app.repaint_all();
