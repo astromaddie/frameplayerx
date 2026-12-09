@@ -1895,6 +1895,38 @@ pub fn pause_mark(painter: &egui::Painter, center: Pos2, size: f32, color: Color
     }
 }
 
+/// The battery's icon for how full it is, a bolt while it charges, and its
+/// colour: the warning colour once it is nearly empty.
+pub fn battery_icon(b: crate::battery::Battery) -> (&'static str, Color32) {
+    use super::icons::*;
+    let icon = match (b.charging, b.percent) {
+        (true, _) => BATTERY_CHARGING,
+        (false, 90..) => BATTERY_FULL,
+        (false, 60..) => BATTERY_HIGH,
+        (false, 35..) => BATTERY_MEDIUM,
+        (false, BATTERY_LOW_PERCENT..) => BATTERY_LOW,
+        (false, _) => BATTERY_WARNING,
+    };
+    let color = if !b.charging && b.percent < BATTERY_LOW_PERCENT {
+        theme::WARN
+    } else {
+        theme::TEXT_2
+    };
+    (icon, color)
+}
+
+/// Below this the battery shows as nearly empty.
+const BATTERY_LOW_PERCENT: u8 = 15;
+
+/// How full the battery is, and whether it charges, in words.
+pub fn battery_text(b: crate::battery::Battery) -> String {
+    if b.charging {
+        tr!("battery-charging", percent = b.percent)
+    } else {
+        tr!("battery-level", percent = b.percent)
+    }
+}
+
 /// A small label on a translucent dark pill, for badges over pictures.
 pub fn badge(painter: &egui::Painter, text: &str, anchor: Pos2, align: Align2) {
     let g = painter.layout_no_wrap(

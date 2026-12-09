@@ -683,8 +683,8 @@ fn seconds_to_end(duration: f64, position: f64, speed: f64, looping: bool) -> Op
         .then(|| (duration - position).max(0.0) / speed.max(0.01))
 }
 
-/// The time of day, and while the video has an end, when it ends: a pill
-/// on its own panel above the control bar's left end.
+/// The time of day, while the video has an end when it ends, and the
+/// battery: a pill on its own panel above the control bar's left end.
 pub fn clock_panel(ctx: &egui::Context, v: &mut View) {
     let Some(pb) = v.playback.as_deref() else {
         return;
@@ -708,13 +708,18 @@ pub fn clock_panel(ctx: &egui::Context, v: &mut View) {
         egui::Order::Foreground,
         egui::Id::new("clock"),
     ));
-    let g = painter.layout_no_wrap(
-        format!("{}  {text}", icons::CLOCK),
-        theme::font(Weight::SemiBold, 16.0),
-        theme::TEXT_2,
-    );
+    let g = painter.layout_no_wrap(text, theme::font(Weight::SemiBold, 16.0), theme::TEXT_2);
+    let battery = v.battery.map(|b| {
+        let (icon, color) = widgets::battery_icon(b);
+        (
+            painter.layout_no_wrap(icon.to_string(), theme::icon(20.0), color),
+            color,
+        )
+    });
+    const GAP: f32 = 10.0;
+    let width = g.size().x + battery.as_ref().map_or(0.0, |(b, _)| GAP + b.size().x);
     let screen = ctx.screen_rect();
-    let size = Vec2::new(g.size().x + 32.0, CLOCK_HEIGHT);
+    let size = Vec2::new(width + 32.0, CLOCK_HEIGHT);
     let rect = egui::Rect::from_min_size(
         egui::pos2(
             screen.left() + widgets::SHADOW_ROOM.left as f32,
@@ -723,7 +728,17 @@ pub fn clock_panel(ctx: &egui::Context, v: &mut View) {
         size,
     );
     widgets::slab(ctx, rect, size.y / 2.0);
-    painter.galley(rect.center() - g.size() / 2.0, g, theme::TEXT_2);
+    let left = rect.center().x - width / 2.0;
+    let text_w = g.size().x;
+    painter.galley(
+        egui::pos2(left, rect.center().y - g.size().y / 2.0),
+        g,
+        theme::TEXT_2,
+    );
+    if let Some((b, color)) = battery {
+        let at = egui::pos2(left + text_w + GAP, rect.center().y - b.size().y / 2.0);
+        painter.galley(at, b, color);
+    }
 }
 
 /// The clock's height in points.

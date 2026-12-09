@@ -144,6 +144,9 @@ const PERF_LAYER: u64 = 9;
 /// The panels with a strip of keys beside them that scroll their lists
 /// hands-free, and the strips' first quad layer.
 const SCROLLED: [usize; 3] = [MAIN, ADJUST, TRACKS];
+
+/// How often the battery is read: it changes by a percent in minutes.
+const BATTERY_EVERY: Duration = Duration::from_secs(30);
 const SCROLL_LAYER: u64 = PERF_LAYER + 1;
 /// How much nearer (metres) a panel drawn under another must get before it
 /// is drawn over it instead (see `App::compose`).
@@ -254,6 +257,9 @@ pub struct App {
     styled_shown: bool,
     pointer: Pointer,
     aim_steady: crate::stabilize::AimStabilizer,
+    /// The headset's battery, beside the clocks, and when to read it next.
+    pub battery: Option<crate::battery::Battery>,
+    pub battery_due: Instant,
     head_pointer: hands_free::HeadPointer,
     evdev: Option<crate::evdev::EvdevReader>,
     injected_km: Vec<crate::evdev::KmEvent>,
@@ -501,6 +507,8 @@ impl App {
             styled_shown: false,
             pointer: Pointer::default(),
             aim_steady: Default::default(),
+            battery: crate::battery::read(),
+            battery_due: Instant::now() + BATTERY_EVERY,
             head_pointer: hands_free::HeadPointer::default(),
             evdev: None,
             injected_km: Vec::new(),

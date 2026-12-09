@@ -10,6 +10,7 @@
 #[macro_use]
 mod i18n;
 mod app;
+mod battery;
 mod bindings;
 mod clock;
 mod controls;

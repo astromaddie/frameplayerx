@@ -1329,6 +1329,8 @@ pub struct View<'a> {
     pub actions: &'a mut Vec<Action>,
     pub passthrough_available: bool,
     pub devices: &'a [fp_haptics::DeviceStatus],
+    /// The headset's battery, where it has one.
+    pub battery: Option<crate::battery::Battery>,
 }
 
 /// What a server said about deleting or downloading a file.

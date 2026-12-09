@@ -1396,10 +1396,13 @@ stutter, and on a slow connection a picture can take a moment; a video the
 server transcodes has none. **Settings › Playback › Seek bar previews** turns
 the pictures off. Press the video's length after the seek bar to show how
 much is left instead, and again for the length; FramePlayerX keeps your
-choice. Above the bar's left end are the time of day and, unless the video
-loops, when it ends at the speed playing; the library's top bar shows the
-time too, in the headset's time zone and on a 12-hour clock, or a
-24-hour one with **24-hour clock** on in Settings › General. What a
+choice. Above the bar's left end are the time of day, when the video ends
+at the speed playing (unless it loops) and how full the headset's battery
+is: amber once it is nearly empty, with a bolt while it charges. The
+library's top bar shows the time and the battery too; point at the battery
+there for its percentage. The time is in the headset's time zone and on a
+12-hour clock, or a 24-hour one with **24-hour clock** on in Settings ›
+General. What a
 controller shortcut changes, such as the
 volume or a minute's skip, shows for a moment in a small message above where
 the control bar sits.

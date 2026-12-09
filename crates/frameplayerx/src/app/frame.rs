@@ -500,6 +500,15 @@ impl App {
     /// Background work, remote commands and saving the open video's state.
     fn update(&mut self) {
         self.poll_jobs();
+        if Instant::now() >= self.battery_due {
+            self.battery_due = Instant::now() + BATTERY_EVERY;
+            let battery = crate::battery::read();
+            if battery != self.battery {
+                self.battery = battery;
+                self.panels[MAIN].request_repaint();
+                self.panels[CLOCK].request_repaint();
+            }
+        }
         // Up next plays on with Autoplay; Loop video keeps to the one
         // playing.
         if self
@@ -1196,6 +1205,7 @@ impl App {
                 playback,
                 queue,
                 folder_play_all,
+                battery,
                 ..
             } = self;
             let folder_play_all = folder_play_all.as_ref().and_then(|scan| {
@@ -1215,6 +1225,7 @@ impl App {
                 actions: &mut actions,
                 passthrough_available,
                 devices: &devices,
+                battery: *battery,
             };
             let r = panels[idx].paint(renderer, input.time, |ctx| match idx {
                 MAIN => ui::library::browser(ctx, &mut view),
