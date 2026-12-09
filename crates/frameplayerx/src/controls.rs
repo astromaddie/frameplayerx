@@ -172,8 +172,8 @@ const STEADY_SPEED_HZ: f32 = 1.0;
 const LET_GO_DROP: f32 = 0.15;
 const PEAK_FALL: f32 = 1.5;
 
-/// See [`STEADY_HZ`]. The laser itself is never smoothed: only where what
-/// it drags is taken.
+/// See [`STEADY_HZ`]. Where what the ray drags is taken, on top of the ray's
+/// own steadying ([`crate::stabilize`]).
 #[derive(Clone, Copy, Debug, Default)]
 pub(crate) struct Steady {
     /// How far the pointer has turned since the drag began (yaw, pitch),

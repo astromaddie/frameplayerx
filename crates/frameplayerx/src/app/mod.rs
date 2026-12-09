@@ -91,6 +91,8 @@ pub enum LayerDraw {
         pose: (Vec3, Quat),
         size: Vec2,
     },
+    /// The pointer's dot, facing out of the panel it is on.
+    Dot { pose: (Vec3, Quat), size: Vec2 },
 }
 
 /// What to draw and do this frame.
@@ -246,6 +248,7 @@ pub struct App {
     /// They are on the picture.
     styled_shown: bool,
     pointer: Pointer,
+    aim_steady: crate::stabilize::AimStabilizer,
     head_pointer: hands_free::HeadPointer,
     evdev: Option<crate::evdev::EvdevReader>,
     injected_km: Vec<crate::evdev::KmEvent>,
@@ -491,6 +494,7 @@ impl App {
             styled_for: None,
             styled_shown: false,
             pointer: Pointer::default(),
+            aim_steady: Default::default(),
             head_pointer: hands_free::HeadPointer::default(),
             evdev: None,
             injected_km: Vec::new(),

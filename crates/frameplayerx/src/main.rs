@@ -37,6 +37,7 @@ mod services;
 mod settings;
 mod shuffle;
 mod skips;
+mod stabilize;
 mod styled_subtitles;
 mod subtitles;
 mod trickplay;
@@ -379,6 +380,29 @@ fn ray_picture(active: bool) -> Vec<u8> {
     px
 }
 
+/// Quad layer key and size of the pointer's dot.
+const DOT_LAYER: u64 = 102;
+const DOT_PX: u32 = 32;
+
+/// The pointer's dot: white in a faint dark ring, as panels draw it (5 of
+/// its 7 points of radius white). Premultiplied.
+fn dot_picture() -> Vec<u8> {
+    let r_out = DOT_PX as f32 / 2.0;
+    let r_in = r_out * 5.0 / 7.0;
+    let mut px = Vec::with_capacity((DOT_PX * DOT_PX * 4) as usize);
+    for y in 0..DOT_PX {
+        for x in 0..DOT_PX {
+            let d = (x as f32 + 0.5 - r_out).hypot(y as f32 + 0.5 - r_out);
+            let ring = (r_out - d + 0.5).clamp(0.0, 1.0) * 110.0 / 255.0;
+            let white = (r_in - d + 0.5).clamp(0.0, 1.0);
+            let alpha = white + ring * (1.0 - white);
+            let c = (255.0 * white).round() as u8;
+            px.extend([c, c, c, (255.0 * alpha).round() as u8]);
+        }
+    }
+    px
+}
+
 /// How long shutdown may take once the session has ended.
 const EXIT_WITHIN: Duration = Duration::from_secs(5);
 
@@ -605,6 +629,18 @@ fn run_xr(args: &Args) -> Result<(), Error> {
                                 .map_err(|e| e.to_string())
                         })?;
                         submits.push(QuadSubmit { key, pose, size });
+                    }
+                    LayerDraw::Dot { pose, size } => {
+                        session.static_quad_layer(DOT_LAYER, DOT_PX, DOT_PX, |image| {
+                            renderer
+                                .upload_rgba(image, DOT_PX, DOT_PX, &dot_picture())
+                                .map_err(|e| e.to_string())
+                        })?;
+                        submits.push(QuadSubmit {
+                            key: DOT_LAYER,
+                            pose,
+                            size,
+                        });
                     }
                 }
             }

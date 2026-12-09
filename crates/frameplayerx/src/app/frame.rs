@@ -394,13 +394,16 @@ impl App {
         grip
     }
 
-    pub fn frame(&mut self, renderer: &mut Renderer, input: FrameInput) -> FrameOutput {
+    pub fn frame(&mut self, renderer: &mut Renderer, mut input: FrameInput) -> FrameOutput {
         self.update();
         self.screen_shape = renderer.screen_shape();
         if input.recentred {
             self.recenter();
             self.mouse.reseed_on_recenter();
+            self.aim_steady.reset();
         }
+        let reach = [0, 1].map(|i| self.pointer.reach(i));
+        self.aim_steady.apply(&mut input.hands, reach, input.dt);
         let mut km_events = Vec::new();
         if let Some(reader) = &mut self.evdev {
             km_events = reader.poll(!input.unfocused);
@@ -465,6 +468,11 @@ impl App {
         } else {
             0.4
         };
+        // Where the compositor draws the rays, it draws the hands' dot too.
+        let dot_apart = input.layers && self.pointer.rays_shown && self.pointer.hands_point();
+        for p in pointable(&mut self.panels, &mut self.perf, &mut self.scroll_strips) {
+            p.set_dot_apart(dot_apart);
+        }
         let opening = self.open_seq;
         let hover = self.paint_panels(renderer, &input, kb_target);
         self.paint_seek_preview(renderer, &input, hover.filter(|_| opening == self.open_seq));
